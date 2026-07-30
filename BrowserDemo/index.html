@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Dreaming Fields — Anime Exploration</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+  body { overflow: hidden; background: #1a1a2e; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  /* Loading screen */
+  #loading {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #1a1a3e, #2d1b4e, #1a1a3e);
+    transition: opacity 1s ease;
+  }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  #loading h1 {
+    font-size: clamp(1.5rem, 5vw, 3rem); color: #e8d5ff;
+    font-weight: 300; letter-spacing: 0.15em; margin-bottom: 0.5rem;
+    text-shadow: 0 0 40px rgba(180, 140, 255, 0.3);
+  }
+  #loading .subtitle { color: #a99bc5; font-size: clamp(0.8rem, 2vw, 1.1rem); margin-bottom: 2rem; letter-spacing: 0.3em; }
+  .loader-bar { width: 200px; height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+  .loader-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #b388ff, #82b1ff); border-radius: 2px; transition: width 0.3s ease; }
+
+  /* Mobile controls */
+  #controls { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #controls > * { pointer-events: auto; }
+
+  #joystick-area {
+    position: absolute; bottom: 40px; left: 40px;
+    width: 130px; height: 130px; border-radius: 50%;
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.15);
+    display: none;
+    backdrop-filter: blur(4px);
+  }
+  #joystick-knob {
+    position: absolute; top: 50%; left: 50%;
+    width: 50px; height: 50px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.5), rgba(255,255,255,0.15));
+    transform: translate(-50%, -50%);
+    transition: none;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  #action-buttons {
+    position: absolute; bottom: 40px; right: 40px;
+    display: none;
+    flex-direction: column; gap: 12px;
+    align-items: flex-end;
+  }
+  .action-btn {
+    width: 56px; height: 56px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.1);
+    color: white; font-size: 20px;
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.1s, background 0.15s;
+    user-select: none; -webkit-user-select: none;
+  }
+  .action-btn:active { transform: scale(0.88); background: rgba(255,255,255,0.2); }
+  .action-btn.jump { width: 64px; height: 64px; font-size: 22px; background: rgba(130, 177, 255, 0.15); border-color: rgba(130, 177, 255, 0.3); }
+
+  /* Crosshair for desktop */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 20px; height: 20px; z-index: 5;
+    pointer-events: none; opacity: 0.4;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute;
+    background: rgba(255,255,255,0.3);
+  }
+  #crosshair::before { width: 1px; height: 100%; }
+  #crosshair::after { width: 100%; height: 1px; }
+  #crosshair .dot { width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,0.2); }
+
+  /* HUD */
+  #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 5; pointer-events: none; padding: 16px 20px; }
+  #hud .top-bar { display: flex; justify-content: space-between; align-items: flex-start; }
+  #hud .title { color: rgba(255,255,255,0.6); font-size: 13px; letter-spacing: 0.1em; font-weight: 300; }
+  #hud .time-display { color: rgba(255,255,255,0.7); font-size: 13px; text-align: right; }
+  #hud .collect-count { color: rgba(232, 213, 255, 0.7); font-size: 13px; }
+
+  /* Notification */
+  #notification {
+    position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+    z-index: 15; pointer-events: none;
+    background: rgba(0,0,0,0.3); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.85); font-size: 14px;
+    padding: 10px 24px; border-radius: 20px;
+    opacity: 0; transition: opacity 0.4s ease, transform 0.4s ease;
+    transform: translateX(-50%) translateY(-10px);
+    white-space: nowrap;
+  }
+  #notification.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* FPS counter */
+  #fps { position: fixed; top: 50px; right: 20px; z-index: 5; color: rgba(255,255,255,0.3); font-size: 11px; font-family: monospace; pointer-events: none; }
+
+  /* Desktop hint */
+  #desktop-hint {
+    position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%);
+    z-index: 5; pointer-events: none;
+    color: rgba(255,255,255,0.3); font-size: 13px; letter-spacing: 0.05em;
+    transition: opacity 0.8s ease;
+  }
+
+  @media (pointer: coarse) {
+    #joystick-area { display: block; }
+    #action-buttons { display: flex; }
+    #crosshair { display: none; }
+    #desktop-hint { display: none; }
+  }
+  @media (pointer: fine) {
+    #controls { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loading">
+  <h1>✦ Dreaming Fields</h1>
+  <div class="subtitle">anime exploration</div>
+  <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="top-bar">
+    <div>
+      <div class="title">✦ DREAMING FIELDS</div>
+      <div id="collectDisplay" class="collect-count">✨ 0 / 0</div>
+    </div>
+    <div id="timeDisplay" class="time-display">☀️ Dawn</div>
+  </div>
+</div>
+
+<div id="fps"></div>
+<div id="desktop-hint">W A S D  ·  Drag to look  ·  Shift to sprint  ·  Space to jump</div>
+
+<!-- Crosshair -->
+<div id="crosshair"><div class="dot"></div></div>
+
+<!-- Notification -->
+<div id="notification"></div>
+
+<!-- Mobile Controls -->
+<div id="controls">
+  <div id="joystick-area"><div id="joystick-knob"></div></div>
+  <div id="action-buttons">
+    <div class="action-btn jump" id="btn-jump">↑</div>
+    <div class="action-btn" id="btn-interact">✦</div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ─── CONFIG ───────────────────────────────────────────────────────────
+const CONFIG = {
+  worldSize: 120,
+  hillHeight: 4,
+  treeCount: 70,
+  collectibleCount: 15,
+  waterHeight: -0.3,
+};
+
+// ─── SIMPLEX NOISE ────────────────────────────────────────────────────
+// Simple 2D value noise for terrain
+class Noise {
+  constructor(seed = 42) {
+    this.grad = new Float32Array(512);
+    const perm = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) perm[i] = i;
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [perm[i], perm[j]] = [perm[j], perm[i]];
+    }
+    for (let i = 0; i < 512; i++) this.grad[i] = perm[i & 255] / 255 * 2 - 1;
+  }
+  noise2(x, y) {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255;
+    const xf = x - Math.floor(x), yf = y - Math.floor(y);
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const aa = this.grad[this.grad[X] + Y];
+    const ab = this.grad[this.grad[X] + Y + 1];
+    const ba = this.grad[this.grad[X + 1] + Y];
+    const bb = this.grad[this.grad[X + 1] + Y + 1];
+    const lerp = (a, b, t) => a + t * (b - a);
+    return lerp(lerp(aa * (xf + yf - 1), ba * (xf - 1 + yf - 1), u),
+                lerp(ab * (xf + yf), bb * (xf - 1 + yf), u), v) * 0.5 + 0.5;
+  }
+  fbm(x, y, octaves = 3) {
+    let value = 0, amp = 1, freq = 1, total = 0;
+    for (let i = 0; i < octaves; i++) {
+      value += this.noise2(x * freq, y * freq) * amp;
+      total += amp;
+      amp *= 0.5;
+      freq *= 2.1;
+    }
+    return value / total;
+  }
+}
+const noise = new Noise(42);
+
+// ─── THREE SETUP ──────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xa8c8e8, 0.004);
+
+const clock = new THREE.Clock();
+
+// ─── DAY/NIGHT STATE ──────────────────────────────────────────────────
+const dayState = {
+  time: 0.3,       // 0-1, 0.25=dawn, 0.5=noon, 0.75=dusk
+  speed: 0.00015,  // per frame at 60fps = ~10 min cycle
+  auto: true,
+  sunAngle: 0,
+};
+const skyColors = {
+  day: { top: 0x87CEEB, bottom: 0xE8F0FF, fog: 0xA8C8E8 },
+  dusk: { top: 0x4A3B6B, bottom: 0xD4A0B0, fog: 0x8B7F9B },
+  night: { top: 0x0D0D2B, bottom: 0x1A1A3E, fog: 0x1A1A3E },
+  dawn: { top: 0x7B6F9B, bottom: 0xF5D0C0, fog: 0xB8A8D0 },
+};
+
+// ─── LIGHTS ───────────────────────────────────────────────────────────
+const ambientLight = new THREE.AmbientLight(0x404060, 0.3);
+scene.add(ambientLight);
+
+const hemisphereLight = new THREE.HemisphereLight(0x87CEEB, 0x3a2a4a, 0.4);
+scene.add(hemisphereLight);
+
+const sunLight = new THREE.DirectionalLight(0xffeebb, 1.2);
+sunLight.position.set(30, 30, 20);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 1024;
+sunLight.shadow.mapSize.height = 1024;
+sunLight.shadow.camera.near = 0.5;
+sunLight.shadow.camera.far = 80;
+sunLight.shadow.camera.left = -40;
+sunLight.shadow.camera.right = 40;
+sunLight.shadow.camera.top = 40;
+sunLight.shadow.camera.bottom = -40;
+sunLight.shadow.bias = -0.001;
+scene.add(sunLight);
+
+const moonLight = new THREE.DirectionalLight(0x8888cc, 0.15);
+moonLight.position.set(-30, 30, -20);
+scene.add(moonLight);
+
+// Moon/sun visuals
+function createCelestialBody(color, size) {
+  const geo = new THREE.SphereGeometry(size, 16, 16);
+  const mat = new THREE.MeshBasicMaterial({ color });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, 0, 0);
+  return mesh;
+}
+const sunMesh = createCelestialBody(0xffdd88, 3);
+scene.add(sunMesh);
+const moonMesh = createCelestialBody(0xccddff, 2);
+scene.add(moonMesh);
+
+// ─── SKY SPHERE ───────────────────────────────────────────────────────
+const skyGeo = new THREE.SphereGeometry(200, 32, 32);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: {
+    uTopColor: { value: new THREE.Color(0x87CEEB) },
+    uBottomColor: { value: new THREE.Color(0xE8F0FF) },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunColor: { value: new THREE.Color(0xffdd88) },
+  },
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 worldPos = modelMatrix * vec4(position, 1.0);
+      vWorldPos = worldPos.xyz;
+      gl_Position = projectionMatrix * viewMatrix * worldPos;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uTopColor;
+    uniform vec3 uBottomColor;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    varying vec3 vWorldPos;
+    void main() {
+      vec3 dir = normalize(vWorldPos);
+      float y = dir.y * 0.5 + 0.5;
+      vec3 color = mix(uBottomColor, uTopColor, pow(y, 0.6));
+      // Sun glow
+      float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+      color += uSunColor * pow(sunDot, 64.0) * 1.5;
+      color += uSunColor * pow(sunDot, 4.0) * 0.15;
+      // Horizon glow
+      float horizon = 1.0 - abs(y - 0.3) * 3.0;
+      horizon = max(horizon, 0.0);
+      color += mix(uBottomColor, uSunColor, 0.3) * horizon * 0.15;
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `
+});
+const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+scene.add(skyMesh);
+
+// ─── STARS ────────────────────────────────────────────────────────────
+const starCount = 1500;
+const starGeo2 = new THREE.BufferGeometry();
+const starPos = new Float32Array(starCount * 3);
+const starSizes = new Float32Array(starCount);
+for (let i = 0; i < starCount; i++) {
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(2 * Math.random() - 1);
+  const r = 180 + Math.random() * 20;
+  starPos[i*3] = r * Math.sin(phi) * Math.cos(theta);
+  starPos[i*3+1] = Math.abs(r * Math.cos(phi));
+  starPos[i*3+2] = r * Math.sin(phi) * Math.sin(theta);
+  starSizes[i] = 0.3 + Math.random() * 0.7;
+}
+starGeo2.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+starGeo2.setAttribute('size', new THREE.BufferAttribute(starSizes, 1));
+const starMat2 = new THREE.PointsMaterial({
+  color: 0xffffff, size: 0.4, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const stars = new THREE.Points(starGeo2, starMat2);
+scene.add(stars);
+
+// ─── TERRAIN ──────────────────────────────────────────────────────────
+const terrainSeg = 80;
+const terrainSize = CONFIG.worldSize;
+const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSeg, terrainSeg);
+terrainGeo.rotateX(-Math.PI / 2);
+const posAttr = terrainGeo.attributes.position;
+const colors = new Float32Array(posAttr.count * 3);
+const vertColors = new Float32Array(posAttr.count * 3);
+const normals = terrainGeo.attributes.normal;
+
+for (let i = 0; i < posAttr.count; i++) {
+  const x = posAttr.getX(i);
+  const z = posAttr.getZ(i);
+  const dist = Math.sqrt(x*x + z*z);
+  const flatR = 8;
+  const noiseVal = noise.fbm(x * 0.02, z * 0.02, 3);
+  let h = (noiseVal - 0.5) * CONFIG.hillHeight * 2;
+  // Flatten center
+  if (dist < flatR) h *= Math.max(0, (dist - flatR * 0.5) / (flatR * 0.5));
+  posAttr.setY(i, h);
+
+  // Vertex colors
+  const steep = Math.abs(normals.getY(i));
+  const grass = new THREE.Color(0.35 + noiseVal * 0.2, 0.5 + noiseVal * 0.2, 0.2 + noiseVal * 0.1);
+  const dirt = new THREE.Color(0.45, 0.35, 0.25);
+  const c = steep > 0.7 ? grass : dirt;
+  colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
+  vertColors[i*3] = c.r; vertColors[i*3+1] = c.g; vertColors[i*3+2] = c.b;
+}
+terrainGeo.setAttribute('color', new THREE.BufferAttribute(vertColors, 3));
+terrainGeo.computeVertexNormals();
+
+const terrainMat2 = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.9,
+  metalness: 0,
+  flatShading: false,
+});
+const terrain = new THREE.Mesh(terrainGeo, terrainMat2);
+terrain.receiveShadow = true;
+terrain.position.y = 0;
+scene.add(terrain);
+
+// ─── WATER ────────────────────────────────────────────────────────────
+const waterGeo = new THREE.PlaneGeometry(CONFIG.worldSize * 0.7, CONFIG.worldSize * 0.5, 40, 40);
+waterGeo.rotateX(-Math.PI / 2);
+const waterPosOrig = waterGeo.attributes.position.array.slice();
+const waterMat2 = new THREE.MeshPhysicalMaterial({
+  color: 0x5a8ec9,
+  transparent: true,
+  opacity: 0.6,
+  roughness: 0.1,
+  metalness: 0.3,
+  envMapIntensity: 0.5,
+  side: THREE.DoubleSide,
+  depthWrite: false,
+});
+const water = new THREE.Mesh(waterGeo, waterMat2);
+water.position.set(-15, CONFIG.waterHeight, 10);
+water.receiveShadow = true;
+scene.add(water);
+
+// ─── TREES ────────────────────────────────────────────────────────────
+function createTree(x, z, scale = 1) {
+  const h = terrainGeo.attributes.position;
+  // Sample terrain height
+  const wx = x + terrainSize/2, wz = z + terrainSize/2;
+  const ix = Math.round(wx / terrainSize * terrainSeg);
+  const iz = Math.round(wz / terrainSize * terrainSeg);
+  const idx = iz * (terrainSeg + 1) + ix;
+  const y = h.getY(Math.min(idx, h.count - 1));
+
+  const group = new THREE.Group();
+
+  // Trunk
+  const trunkH = 1.2 + Math.random() * 0.8;
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.1 * scale, 0.15 * scale, trunkH, 5),
+    new THREE.MeshStandardMaterial({ color: 0x6B4E3A, roughness: 1 })
+  );
+  trunk.position.y = trunkH/2;
+  trunk.castShadow = true;
+  group.add(trunk);
+
+  // Foliage - 2-3 layers
+  const layers = 2 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < layers; i++) {
+    const r = (0.6 + i * 0.3) * scale;
+    const hh = (1.0 - i * 0.2) * scale;
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(r, hh * 1.2, 6),
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color().setHSL(0.27 + Math.random() * 0.05, 0.5, 0.3 + Math.random() * 0.15),
+        roughness: 0.8,
+      })
+    );
+    cone.position.y = trunkH + i * 0.7 * scale;
+    cone.castShadow = true;
+    group.add(cone);
+  }
+
+  group.position.set(x, y, z);
+  group.scale.setScalar(0.6 + Math.random() * 0.5);
+  group.rotation.y = Math.random() * Math.PI * 2;
+  return group;
+}
+
+function createBush(x, z, scale = 0.5) {
+  const h = terrainGeo.attributes.position;
+  const wx = x + terrainSize/2, wz = z + terrainSize/2;
+  const ix = Math.round(wx / terrainSize * terrainSeg);
+  const iz = Math.round(wz / terrainSize * terrainSeg);
+  const idx = iz * (terrainSeg + 1) + ix;
+  const y = h.getY(Math.min(idx, h.count - 1));
+
+  const g = new THREE.Group();
+  const count = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < count; i++) {
+    const s = (0.2 + Math.random() * 0.3) * scale;
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(s, 6, 6),
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color().setHSL(0.28, 0.4, 0.3 + Math.random() * 0.15),
+        roughness: 0.9,
+      })
+    );
+    ball.position.set(
+      (Math.random() - 0.5) * 0.5 * scale,
+      Math.random() * 0.3 * scale,
+      (Math.random() - 0.5) * 0.5 * scale
+    );
+    ball.castShadow = true;
+    g.add(ball);
+  }
+  g.position.set(x, y, z);
+  return g;
+}
+
+// ─── FLOWERS ──────────────────────────────────────────────────────────
+function createFlower(x, z) {
+  const h = terrainGeo.attributes.position;
+  const wx = x + terrainSize/2, wz = z + terrainSize/2;
+  const ix = Math.round(wx / terrainSize * terrainSeg);
+  const iz = Math.round(wz / terrainSize * terrainSeg);
+  const idx = iz * (terrainSeg + 1) + ix;
+  const y = h.getY(Math.min(idx, h.count - 1));
+
+  const group = new THREE.Group();
+  const stemH = 0.15 + Math.random() * 0.1;
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.01, 0.015, stemH, 3),
+    new THREE.MeshStandardMaterial({ color: 0x4a7a3a })
+  );
+  stem.position.y = stemH/2;
+  group.add(stem);
+
+  const hue = Math.random();
+  const flower = new THREE.Mesh(
+    new THREE.SphereGeometry(0.04 + Math.random() * 0.03, 5, 5),
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color().setHSL(hue, 0.7, 0.5 + Math.random() * 0.3),
+      emissive: new THREE.Color().setHSL(hue, 0.5, 0.2),
+      emissiveIntensity: 0.1,
+    })
+  );
+  flower.position.y = stemH;
+  group.add(flower);
+
+  group.position.set(x, y, z);
+  return group;
+}
+
+// Place objects
+const trees = [];
+const half = CONFIG.worldSize / 2 - 4;
+const flatR = 10;
+
+// Trees
+let placed = 0, attempts = 0;
+while (placed < CONFIG.treeCount && attempts < 1000) {
+  attempts++;
+  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.85;
+  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.85;
+  const dist = Math.sqrt(x*x + z*z);
+  if (dist < flatR) continue;
+  const t = createTree(x, z);
+  scene.add(t);
+  trees.push(t);
+  placed++;
+}
+
+// Bushes
+for (let i = 0; i < 60; i++) {
+  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
+  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
+  const dist = Math.sqrt(x*x + z*z);
+  if (dist < flatR) continue;
+  scene.add(createBush(x, z));
+}
+
+// Flowers
+for (let i = 0; i < 120; i++) {
+  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.75;
+  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.75;
+  scene.add(createFlower(x, z));
+}
+
+// ─── COLLECTIBLES ─────────────────────────────────────────────────────
+const collectibles = [];
+function createCollectible(x, z) {
+  const h = terrainGeo.attributes.position;
+  const wx = x + terrainSize/2, wz = z + terrainSize/2;
+  const ix = Math.round(wx / terrainSize * terrainSeg);
+  const iz = Math.round(wz / terrainSize * terrainSeg);
+  const idx = iz * (terrainSeg + 1) + ix;
+  const y = h.getY(Math.min(idx, h.count - 1)) + 1.0;
+
+  const group = new THREE.Group();
+  // Crystal
+  const crystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.25, 0),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xb388ff,
+      emissive: 0x7c4dff,
+      emissiveIntensity: 0.4,
+      transparent: true,
+      opacity: 0.8,
+      roughness: 0.1,
+      metalness: 0.0,
+    })
+  );
+  crystal.scale.set(1, 1.5, 1);
+  group.add(crystal);
+
+  // Glow aura
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5, 8, 8),
+    new THREE.MeshBasicMaterial({
+      color: 0xb388ff,
+      transparent: true,
+      opacity: 0.15,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  group.add(glow);
+
+  group.position.set(x, y, z);
+  group.userData = { floatOffset: Math.random() * Math.PI * 2, collected: false };
+  return group;
+}
+
+for (let i = 0; i < CONFIG.collectibleCount; i++) {
+  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.7;
+  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.7;
+  const dist = Math.sqrt(x*x + z*z);
+  if (dist < flatR) continue;
+  const c = createCollectible(x, z);
+  scene.add(c);
+  collectibles.push(c);
+}
+
+// Update HUD collectible count
+document.getElementById('collectDisplay').textContent = `✨ 0 / ${collectibles.length}`;
+
+// ─── ROCKS ────────────────────────────────────────────────────────────
+function createRock(x, z, scale = 1) {
+  const h = terrainGeo.attributes.position;
+  const wx = x + terrainSize/2, wz = z + terrainSize/2;
+  const ix = Math.round(wx / terrainSize * terrainSeg);
+  const iz = Math.round(wz / terrainSize * terrainSeg);
+  const idx = iz * (terrainSeg + 1) + ix;
+  const y = h.getY(Math.min(idx, h.count - 1));
+
+  const rock = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.2 + Math.random() * 0.3),
+    new THREE.MeshStandardMaterial({
+      color: 0x7a7a7a, roughness: 0.9, metalness: 0.1,
+    })
+  );
+  rock.position.set(x, y, z);
+  rock.scale.setScalar(scale * (0.5 + Math.random() * 0.8));
+  rock.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+  rock.castShadow = true;
+  rock.receiveShadow = true;
+  return rock;
+}
+for (let i = 0; i < 40; i++) {
+  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
+  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
+  scene.add(createRock(x, z));
+}
+
+// ─── CHARACTER ────────────────────────────────────────────────────────
+const charGroup = new THREE.Group();
+
+// Body
+const body = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.35, 0.4, 0.8, 8),
+  new THREE.MeshStandardMaterial({
+    color: 0xf5e6d3, roughness: 0.5, metalness: 0,
+  })
+);
+body.position.y = 0.4;
+body.castShadow = true;
+charGroup.add(body);
+
+// Dress/outfit
+const dress = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.42, 0.55, 0.6, 8),
+  new THREE.MeshStandardMaterial({
+    color: 0x7cbdff, roughness: 0.6, metalness: 0,
+  })
+);
+dress.position.y = 0.25;
+charGroup.add(dress);
+
+// Head
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.28, 12, 12),
+  new THREE.MeshStandardMaterial({ color: 0xffeedd, roughness: 0.3 })
+);
+head.position.y = 0.9;
+head.castShadow = true;
+charGroup.add(head);
+
+// Hair
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x5a3a7a, roughness: 0.6 });
+const hairBase = new THREE.Mesh(new THREE.SphereGeometry(0.29, 12, 12, 0, Math.PI*2, 0, Math.PI/2), hairMat);
+hairBase.position.y = 0.9;
+hairBase.scale.y = 0.8;
+charGroup.add(hairBase);
+
+// Hair back (tail/flow)
+const hairBack = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.1, 0.2, 0.4, 6),
+  hairMat
+);
+hairBack.position.set(0, 0.75, -0.2);
+hairBack.rotation.x = 0.3;
+charGroup.add(hairBack);
+
+// Eyes
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0x4a6a9a });
+const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
+eyeL.position.set(-0.12, 0.95, 0.25);
+charGroup.add(eyeL);
+const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
+eyeR.position.set(0.12, 0.95, 0.25);
+charGroup.add(eyeR);
+
+// Eye highlights
+const hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const hlL = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), hlMat);
+hlL.position.set(-0.1, 0.97, 0.28);
+charGroup.add(hlL);
+const hlR = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), hlMat);
+hlR.position.set(0.14, 0.97, 0.28);
+charGroup.add(hlR);
+
+// Arms
+const armMat = new THREE.MeshStandardMaterial({ color: 0xffeedd, roughness: 0.4 });
+function createArm(side) {
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.4, 6), armMat);
+  arm.position.set(side * 0.4, 0.7, 0);
+  arm.rotation.z = side * 0.2;
+  arm.castShadow = true;
+  return arm;
+}
+charGroup.add(createArm(-1));
+charGroup.add(createArm(1));
+
+// Legs
+const legMat = new THREE.MeshStandardMaterial({ color: 0xd4c4b0, roughness: 0.5 });
+function createLeg(side) {
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.4, 6), legMat);
+  leg.position.set(side * 0.15, -0.1, 0);
+  leg.castShadow = true;
+  return leg;
+}
+charGroup.add(createLeg(-1));
+charGroup.add(createLeg(1));
+
+// Scarf/ribbon
+const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xff8a8a });
+const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 6, 12), ribbonMat);
+ribbon.position.set(0, 0.65, -0.25);
+ribbon.rotation.x = Math.PI / 2;
+charGroup.add(ribbon);
+
+charGroup.position.set(0, 0, 0);
+charGroup.scale.setScalar(1.2);
+scene.add(charGroup);
+
+// Character state
+const charState = {
+  velocity: new THREE.Vector3(),
+  moveDir: new THREE.Vector3(),
+  isGrounded: true,
+  yVelocity: 0,
+  speed: 0,
+  isSprinting: false,
+  collected: 0,
+};
+
+// ─── CAMERA ───────────────────────────────────────────────────────────
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 300);
+const cameraState = {
+  distance: 6,
+  minDist: 2.5,
+  maxDist: 12,
+  theta: 0.3,
+  phi: 0.55,
+  targetTheta: 0.3,
+  targetPhi: 0.55,
+  targetDist: 6,
+  lookTarget: new THREE.Vector3(),
+  smoothPos: new THREE.Vector3(),
+};
+
+function updateCamera(dt) {
+  const charPos = charGroup.position;
+  const target = new THREE.Vector3(charPos.x, charPos.y + 0.8, charPos.z);
+
+  // Smooth orbit
+  cameraState.theta += (cameraState.targetTheta - cameraState.theta) * Math.min(1, dt * 4);
+  cameraState.phi += (cameraState.targetPhi - cameraState.phi) * Math.min(1, dt * 4);
+  cameraState.distance += (cameraState.targetDist - cameraState.distance) * Math.min(1, dt * 3);
+
+  const theta = cameraState.theta;
+  const phi = Math.max(0.1, Math.min(1.2, cameraState.phi));
+
+  const x = Math.sin(phi) * Math.sin(theta);
+  const y = Math.cos(phi);
+  const z = Math.sin(phi) * Math.cos(theta);
+
+  const desired = new THREE.Vector3(
+    target.x + x * cameraState.distance,
+    target.y + y * cameraState.distance + 0.3,
+    target.z + z * cameraState.distance
+  );
+
+  // Smooth follow
+  if (!cameraState.smoothPos.lengthSq()) cameraState.smoothPos.copy(desired);
+  cameraState.smoothPos.lerp(desired, Math.min(1, dt * 4));
+  camera.position.copy(cameraState.smoothPos);
+  camera.lookAt(target);
+
+  cameraState.lookTarget.copy(target);
+}
+
+// ─── CONTROLS ─────────────────────────────────────────────────────────
+const keys = {};
+let isPointerDown = false;
+let pointerX = 0, pointerY = 0;
+let isMobile = false;
+
+// Keyboard
+document.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true;
+  if (e.key === 'Shift') charState.isSprinting = true;
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false;
+  if (e.key === 'Shift') charState.isSprinting = false;
+});
+
+// Mouse look
+renderer.domElement.addEventListener('mousedown', e => {
+  isPointerDown = true; pointerX = e.clientX; pointerY = e.clientY;
+});
+window.addEventListener('mousemove', e => {
+  if (!isPointerDown) return;
+  const dx = e.clientX - pointerX, dy = e.clientY - pointerY;
+  cameraState.targetTheta -= dx * 0.005;
+  cameraState.targetPhi = Math.max(0.15, Math.min(1.1, cameraState.targetPhi + dy * 0.005));
+  pointerX = e.clientX; pointerY = e.clientY;
+});
+window.addEventListener('mouseup', () => { isPointerDown = false; });
+
+// Touch controls
+let joystickTouch = null, joystickId = -1;
+const joystickEl = document.getElementById('joystick-area');
+const knobEl = document.getElementById('joystick-knob');
+let joystickCenter = { x: 0, y: 0 };
+let joystickVec = { x: 0, y: 0 };
+let cameraTouchId = -1;
+let camTouchStart = { x: 0, y: 0 };
+
+function isTouchDevice() {
+  return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+}
+if (isTouchDevice()) {
+  isMobile = true;
+  document.getElementById('controls').style.display = 'block';
+
+  joystickEl.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (joystickTouch) return;
+    const t = e.changedTouches[0];
+    joystickTouch = { id: t.identifier };
+    joystickId = t.identifier;
+    const rect = joystickEl.getBoundingClientRect();
+    joystickCenter.x = rect.left + rect.width/2;
+    joystickCenter.y = rect.top + rect.height/2;
+  }, { passive: false });
+
+  window.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joystickId) {
+        const dx = t.clientX - joystickCenter.x;
+        const dy = t.clientY - joystickCenter.y;
+        const maxR = 55;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        const clamped = Math.min(dist, maxR);
+        const angle = Math.atan2(dy, dx);
+        joystickVec.x = (clamped / maxR) * Math.cos(angle);
+        joystickVec.y = (clamped / maxR) * Math.sin(angle);
+        const dead = 0.15;
+        if (Math.abs(joystickVec.x) < dead) joystickVec.x = 0;
+        if (Math.abs(joystickVec.y) < dead) joystickVec.y = 0;
+        knobEl.style.transform = `translate(-50%, -50%) translate(${Math.cos(angle)*clamped}px, ${Math.sin(angle)*clamped}px)`;
+      }
+      if (t.identifier === cameraTouchId) {
+        const dx = t.clientX - camTouchStart.x;
+        const dy = t.clientY - camTouchStart.y;
+        cameraState.targetTheta -= dx * 0.005;
+        cameraState.targetPhi = Math.max(0.15, Math.min(1.1, cameraState.targetPhi + dy * 0.005));
+        camTouchStart.x = t.clientX;
+        camTouchStart.y = t.clientY;
+      }
+    }
+  }, { passive: true });
+
+  window.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joystickId) {
+        joystickId = -1;
+        joystickTouch = null;
+        joystickVec.x = 0; joystickVec.y = 0;
+        knobEl.style.transform = 'translate(-50%, -50%)';
+      }
+      if (t.identifier === cameraTouchId) {
+        cameraTouchId = -1;
+      }
+    }
+  });
+
+  // Camera touch on right side of screen
+  renderer.domElement.addEventListener('touchstart', e => {
+    for (const t of e.changedTouches) {
+      if (t.clientX > window.innerWidth / 2 && cameraTouchId === -1) {
+        cameraTouchId = t.identifier;
+        camTouchStart.x = t.clientX;
+        camTouchStart.y = t.clientY;
+      }
+    }
+  }, { passive: true });
+
+  // Jump button
+  document.getElementById('btn-jump').addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (charState.isGrounded) charState.yVelocity = 4.5;
+  }, { passive: false });
+
+  // Interact button
+  document.getElementById('btn-interact').addEventListener('touchstart', e => {
+    e.preventDefault();
+    checkInteraction();
+  }, { passive: false });
+}
+
+// ─── SCROLL ZOOM ──────────────────────────────────────────────────────
+renderer.domElement.addEventListener('wheel', e => {
+  cameraState.targetDist = Math.max(cameraState.minDist,
+    Math.min(cameraState.maxDist, cameraState.targetDist + e.deltaY * 0.01));
+}, { passive: true });
+
+// ─── PLAYER MOVEMENT ──────────────────────────────────────────────────
+function updatePlayer(dt) {
+  let moveX = 0, moveZ = 0;
+
+  if (isMobile) {
+    moveX = joystickVec.x;
+    moveZ = -joystickVec.y;
+  } else {
+    if (keys['w'] || keys['arrowup']) moveZ = 1;
+    if (keys['s'] || keys['arrowdown']) moveZ = -1;
+    if (keys['a'] || keys['arrowleft']) moveX = -1;
+    if (keys['d'] || keys['arrowright']) moveX = 1;
+    if (keys[' '] && charState.isGrounded) charState.yVelocity = 4.5;
+    const sprint = keys['shift'];
+    charState.isSprinting = sprint;
+  }
+
+  // Camera-relative movement
+  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  forward.y = 0; forward.normalize();
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  right.y = 0; right.normalize();
+
+  const move = new THREE.Vector3();
+  move.add(forward.multiplyScalar(-moveZ));
+  move.add(right.multiplyScalar(moveX));
+  if (move.length() > 1) move.normalize();
+
+  const maxSpeed = charState.isSprinting ? 6 : 3;
+  const accel = charState.isSprinting ? 12 : 8;
+  const decel = 12;
+
+  const targetSpeed = move.length() * maxSpeed;
+  const currentSpeed = charState.velocity.length();
+
+  if (move.length() > 0.01) {
+    charState.speed = Math.min(currentSpeed + accel * dt, targetSpeed);
+    charState.moveDir.lerp(move, Math.min(1, dt * 10));
+    if (charState.moveDir.length() > 0) charState.moveDir.normalize();
+  } else {
+    charState.speed = Math.max(currentSpeed - decel * dt, 0);
+  }
+
+  // Apply horizontal movement
+  charState.velocity.copy(charState.moveDir).multiplyScalar(charState.speed);
+
+  // Gravity
+  charState.yVelocity += -12 * dt;
+  charState.velocity.y = charState.yVelocity;
+
+  // Move
+  charGroup.position.x += charState.velocity.x * dt;
+  charGroup.position.z += charState.velocity.z * dt;
+
+  // Ground collision
+  const terrainH = getTerrainHeightAt(charGroup.position.x, charGroup.position.z);
+  if (charGroup.position.y + charState.velocity.y * dt <= terrainH) {
+    charGroup.position.y = terrainH;
+    charState.yVelocity = 0;
+    charState.isGrounded = true;
+  } else {
+    charGroup.position.y += charState.velocity.y * dt;
+    charState.isGrounded = false;
+  }
+
+  // Clamp to world
+  const bound = CONFIG.worldSize * 0.45;
+  charGroup.position.x = Math.max(-bound, Math.min(bound, charGroup.position.x));
+  charGroup.position.z = Math.max(-bound, Math.min(bound, charGroup.position.z));
+
+  // Rotate towards movement
+  if (move.length() > 0.01) {
+    const targetAngle = Math.atan2(charState.moveDir.x, charState.moveDir.z);
+    let currentAngle = charGroup.rotation.y;
+    let diff = targetAngle - currentAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    charGroup.rotation.y += diff * Math.min(1, dt * 8);
+
+    // Walk animation
+    const walkCycle = clock.getElapsedTime() * (charState.isSprinting ? 6 : 4);
+    const legSwing = Math.sin(walkCycle) * 0.2 * (charState.speed / maxSpeed);
+    const armSwing = Math.sin(walkCycle + Math.PI) * 0.15 * (charState.speed / maxSpeed);
+    const children = charGroup.children;
+    // Animate legs (indices 11, 12)
+    if (children[11]) children[11].rotation.x = legSwing;
+    if (children[12]) children[12].rotation.x = -legSwing;
+    // Animate arms (indices 6, 7)
+    if (children[6]) children[6].rotation.z = 0.2 + armSwing;
+    if (children[7]) children[7].rotation.z = -0.2 - armSwing;
+    // Body bob
+    if (children[0]) children[0].position.y = 0.4 + Math.abs(Math.sin(walkCycle)) * 0.02;
+  } else {
+    // Idle
+    const idleBreath = Math.sin(clock.getElapsedTime() * 2) * 0.005;
+    if (children[11]) children[11].rotation.x *= 0.9;
+    if (children[12]) children[12].rotation.x *= 0.9;
+    if (children[6]) children[6].rotation.z = 0.2 + idleBreath;
+    if (children[7]) children[7].rotation.z = -0.2 - idleBreath;
+    if (children[0]) children[0].position.y = 0.4;
+  }
+
+  // Hair animation
+  const hairSway = Math.sin(clock.getElapsedTime() * 3) * 0.05;
+  if (children[4]) children[4].rotation.z = hairSway;
+
+  // Check collectibles
+  for (const c of collectibles) {
+    if (c.userData.collected) continue;
+    const dist = charGroup.position.distanceTo(c.position);
+    if (dist < 1.5) {
+      c.userData.collected = true;
+      c.visible = false;
+      charState.collected++;
+      document.getElementById('collectDisplay').textContent = `✨ ${charState.collected} / ${collectibles.length}`;
+      showNotification(`✨ +1 Crystal  (${charState.collected}/${collectibles.length})`);
+      // Particle burst
+      createCollectBurst(c.position.clone());
+    }
+  }
+}
+
+function getTerrainHeightAt(x, z) {
+  const wx = x + terrainSize/2, wz = z + terrainSize/2;
+  const ix = Math.round(wx / terrainSize * terrainSeg);
+  const iz = Math.round(wz / terrainSize * terrainSeg);
+  const idx = iz * (terrainSeg + 1) + ix;
+  const clamped = Math.max(0, Math.min(idx, terrainGeo.attributes.position.count - 1));
+  return terrainGeo.attributes.position.getY(clamped);
+}
+
+// ─── COLLECT BURST ────────────────────────────────────────────────────
+function createCollectBurst(position) {
+  const count = 15;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i*3] = (Math.random() - 0.5) * 0.5;
+    pos[i*3+1] = (Math.random() - 0.5) * 0.5;
+    pos[i*3+2] = (Math.random() - 0.5) * 0.5;
+    colors[i*3] = 0.7 + Math.random() * 0.3;
+    colors[i*3+1] = 0.5 + Math.random() * 0.3;
+    colors[i*3+2] = 1.0;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 0.08, transparent: true, opacity: 1,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexColors: true,
+  });
+  const burst = new THREE.Points(geo, mat);
+  burst.position.copy(position);
+  scene.add(burst);
+
+  const startTime = clock.getElapsedTime();
+  const duration = 0.8;
+  function animBurst() {
+    const t = (clock.getElapsedTime() - startTime) / duration;
+    if (t >= 1) { scene.remove(burst); geo.dispose(); mat.dispose(); return; }
+    burst.position.y += 0.02;
+    mat.opacity = 1 - t;
+    const s = 1 + t * 2;
+    burst.scale.setScalar(s);
+    requestAnimationFrame(animBurst);
+  }
+  animBurst();
+}
+
+// ─── INTERACTION ──────────────────────────────────────────────────────
+function checkInteraction() {
+  // Simple raycast from camera center
+  const raycaster = new THREE.Raycaster();
+  const center = new THREE.Vector2(0, 0);
+  raycaster.setFromCamera(center, camera);
+  const intersects = raycaster.intersectObjects(scene.children, true);
+  for (const hit of intersects) {
+    // Check if near collectible
+    for (const c of collectibles) {
+      if (c.userData.collected) continue;
+      const dist = hit.point.distanceTo(c.position);
+      if (dist < 1.0) {
+        c.userData.collected = true;
+        c.visible = false;
+        charState.collected++;
+        document.getElementById('collectDisplay').textContent = `✨ ${charState.collected} / ${collectibles.length}`;
+        showNotification(`✨ +1 Crystal  (${charState.collected}/${collectibles.length})`);
+        createCollectBurst(c.position.clone());
+        return;
+      }
+    }
+    // Tree interaction (shake effect)
+    for (const t of trees) {
+      const dist = hit.point.distanceTo(t.position);
+      if (dist < 1.0) {
+        showNotification('🌿 The leaves rustle in the breeze...');
+        // Shake tree
+        const origRot = t.rotation.y;
+        let shakeTime = 0;
+        function shakeTree() {
+          if (shakeTime > 0.3) { t.rotation.y = origRot; return; }
+          t.rotation.y = origRot + Math.sin(shakeTime * 30) * 0.05;
+          shakeTime += 0.016;
+          requestAnimationFrame(shakeTree);
+        }
+        shakeTree();
+        return;
+      }
+    }
+  }
+  showNotification('✦ Just the gentle wind...');
+}
+
+// ─── NOTIFICATION ─────────────────────────────────────────────────────
+let notifTimeout;
+function showNotification(text) {
+  const el = document.getElementById('notification');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(notifTimeout);
+  notifTimeout = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ─── DAY/NIGHT UPDATE ─────────────────────────────────────────────────
+function updateDayNight(time) {
+  const t = time;
+  // Blend sky colors
+  const getSky = (t) => {
+    let c1, c2, blend;
+    if (t < 0.25) { // Night → dawn
+      c1 = skyColors.night; c2 = skyColors.dawn; blend = t / 0.25;
+    } else if (t < 0.35) { // Dawn → day
+      c1 = skyColors.dawn; c2 = skyColors.day; blend = (t - 0.25) / 0.1;
+    } else if (t < 0.65) { // Day → dusk
+      c1 = skyColors.day; c2 = skyColors.day; blend = 0;
+    } else if (t < 0.75) { // Dusk
+      c1 = skyColors.day; c2 = skyColors.dusk; blend = (t - 0.65) / 0.1;
+    } else if (t < 0.85) { // Dusk → night
+      c1 = skyColors.dusk; c2 = skyColors.night; blend = (t - 0.75) / 0.1;
+    } else { // Night
+      c1 = skyColors.night; c2 = skyColors.night; blend = 0;
+    }
+    return {
+      top: new THREE.Color(c1.top).lerp(new THREE.Color(c2.top), blend),
+      bottom: new THREE.Color(c1.bottom).lerp(new THREE.Color(c2.bottom), blend),
+      fog: new THREE.Color(c1.fog).lerp(new THREE.Color(c2.fog), blend),
+    };
+  };
+
+  // Sun position
+  const angle = t * Math.PI * 2;
+  const sunX = Math.sin(angle) * 50;
+  const sunY = Math.cos(angle) * 50 + 10;
+  sunLight.position.set(sunX, Math.max(sunY, -5), 30);
+  sunLight.intensity = Math.max(0, Math.min(1.2, (sunY + 5) / 40));
+  const sunColor = new THREE.Color(1, 0.9, 0.7);
+  sunLight.color.lerp(new THREE.Color(0.6, 0.5, 0.8), Math.max(0, 1 - sunLight.intensity));
+  sunLight.shadow.enabled = sunLight.intensity > 0.2;
+
+  // Moon opposite
+  moonLight.position.set(-sunX, -sunY, -30);
+  moonLight.intensity = Math.max(0, 0.2 - sunLight.intensity * 0.2);
+
+  // Sun/moon mesh positions
+  sunMesh.position.copy(sunLight.position).normalize().multiplyScalar(170);
+  sunMesh.position.y = Math.abs(sunMesh.position.y) * 0.3 + 20;
+  sunMesh.visible = sunLight.intensity > 0.1;
+  moonMesh.position.copy(moonLight.position).normalize().multiplyScalar(170);
+  moonMesh.position.y = Math.max(moonMesh.position.y, -30);
+  moonMesh.visible = moonLight.intensity > 0.05;
+
+  // Sky colors
+  const sky = getSky(t);
+  skyMat.uniforms.uTopColor.value.copy(sky.top);
+  skyMat.uniforms.uBottomColor.value.copy(sky.bottom);
+  skyMat.uniforms.uSunDir.value.copy(sunLight.position).normalize();
+
+  // Fog
+  scene.fog.color.copy(sky.fog);
+
+  // Stars
+  const starAlpha = Math.max(0, Math.min(1, (0.25 - t) / 0.1 + (t - 0.85) / 0.1));
+  starMat2.opacity = Math.max(0, Math.min(1, starAlpha));
+
+  // Ambient light
+  const ambient = 0.15 + sunLight.intensity * 0.35;
+  ambientLight.intensity = ambient;
+  hemisphereLight.intensity = 0.2 + sunLight.intensity * 0.3;
+
+  // Water color
+  const waterDay = new THREE.Color(0.4, 0.6, 0.9);
+  const waterNight = new THREE.Color(0.15, 0.2, 0.4);
+  waterMat2.color.copy(waterDay).lerp(waterNight, 1 - sunLight.intensity);
+  waterMat2.opacity = 0.4 + sunLight.intensity * 0.3;
+
+  // HUD
+  const timeNames = ['🌙 Night', '🌅 Dawn', '☀️ Morning', '☀️ Day', '🌤️ Day', '🌆 Dusk', '🌆 Dusk', '🌙 Night'];
+  const ti = Math.floor(t * timeNames.length) % timeNames.length;
+  document.getElementById('timeDisplay').textContent = timeNames[ti];
+}
+
+// ─── WATER ANIMATION ──────────────────────────────────────────────────
+function animateWater(time) {
+  const pos = waterGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = waterPosOrig[i*3];
+    const z = waterPosOrig[i*3+2];
+    const wave = Math.sin(x * 0.3 + time * 0.8) * 0.06
+               + Math.sin(z * 0.2 + time * 0.5) * 0.04
+               + Math.sin((x + z) * 0.15 + time * 0.3) * 0.03;
+    pos.setY(i, wave);
+  }
+  pos.needsUpdate = true;
+  waterGeo.computeVertexNormals();
+}
+
+// ─── FIREFLIES ────────────────────────────────────────────────────────
+const fireflyCount = 80;
+const ffGeo = new THREE.BufferGeometry();
+const ffPos = new Float32Array(fireflyCount * 3);
+const ffSizes = new Float32Array(fireflyCount);
+const ffPhases = new Float32Array(fireflyCount);
+for (let i = 0; i < fireflyCount; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 10 + Math.random() * 40;
+  ffPos[i*3] = Math.cos(angle) * dist;
+  ffPos[i*3+1] = 0.5 + Math.random() * 3;
+  ffPos[i*3+2] = Math.sin(angle) * dist;
+  ffSizes[i] = 0.08 + Math.random() * 0.1;
+  ffPhases[i] = Math.random() * Math.PI * 2;
+}
+ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+ffGeo.setAttribute('size', new THREE.BufferAttribute(ffSizes, 1));
+
+const ffMat = new THREE.PointsMaterial({
+  color: 0xccff88,
+  size: 0.12,
+  transparent: true,
+  opacity: 0.8,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+const fireflies = new THREE.Points(ffGeo, ffMat);
+scene.add(fireflies);
+
+function animateFireflies(time) {
+  const pos = ffGeo.attributes.position;
+  for (let i = 0; i < fireflyCount; i++) {
+    const p = ffPhases[i];
+    pos.setX(i, ffPos[i*3] + Math.sin(time * 0.3 + p) * 3);
+    pos.setY(i, ffPos[i*3+1] + Math.sin(time * 0.5 + p * 1.3) * 0.5);
+    pos.setZ(i, ffPos[i*3+2] + Math.cos(time * 0.4 + p * 0.7) * 3);
+  }
+  pos.needsUpdate = true;
+
+  // Visibility based on night
+  const nightFactor = Math.max(0, 1 - sunLight.intensity * 2);
+  ffMat.opacity = nightFactor * 0.8;
+  ffMat.size = 0.08 + nightFactor * 0.1;
+}
+
+// ─── GLOWING DUST ─────────────────────────────────────────────────────
+const dustCount = 200;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(dustCount * 3);
+for (let i = 0; i < dustCount; i++) {
+  dustPos[i*3] = (Math.random() - 0.5) * CONFIG.worldSize * 0.6;
+  dustPos[i*3+1] = 0.5 + Math.random() * 5;
+  dustPos[i*3+2] = (Math.random() - 0.5) * CONFIG.worldSize * 0.6;
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+
+const dustMat = new THREE.PointsMaterial({
+  color: 0xaaccff,
+  size: 0.04,
+  transparent: true,
+  opacity: 0.3,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+const dust = new THREE.Points(dustGeo, dustMat);
+scene.add(dust);
+
+function animateDust(time) {
+  const pos = dustGeo.attributes.position;
+  for (let i = 0; i < dustCount; i++) {
+    pos.setY(i, dustPos[i*3+1] + Math.sin(time * 0.2 + i) * 0.3);
+  }
+  pos.needsUpdate = true;
+}
+
+// ─── WIND GRASS ───────────────────────────────────────────────────────
+// We'll add subtle grass tufts as instanced mesh for the wind effect
+// Using simple triangle strips would be heavy, so we use a few scattered grass patches
+
+// ─── RESIZE ───────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ─── LOADING ──────────────────────────────────────────────────────────
+const loaderFill = document.getElementById('loader-fill');
+let loadProgress = 0;
+const loadInterval = setInterval(() => {
+  loadProgress += Math.random() * 8 + 2;
+  if (loadProgress >= 100) {
+    loadProgress = 100;
+    clearInterval(loadInterval);
+    setTimeout(() => {
+      document.getElementById('loading').classList.add('hidden');
+      if (!isTouchDevice()) {
+        document.getElementById('desktop-hint').style.opacity = '1';
+        setTimeout(() => {
+          document.getElementById('desktop-hint').style.opacity = '0';
+        }, 5000);
+      }
+    }, 500);
+  }
+  loaderFill.style.width = loadProgress + '%';
+}, 100);
+
+// ─── FPS COUNTER ──────────────────────────────────────────────────────
+let frameCount = 0, fpsTime = 0;
+const fpsEl = document.getElementById('fps');
+
+// ─── MAIN LOOP ────────────────────────────────────────────────────────
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const time = clock.getElapsedTime();
+
+  // Day/night
+  if (dayState.auto) {
+    dayState.time = (dayState.time + dt * dayState.speed) % 1;
+  }
+  updateDayNight(dayState.time);
+
+  // Player
+  updatePlayer(dt);
+  updateCamera(dt);
+
+  // World animation
+  animateWater(time);
+  animateFireflies(time);
+  animateDust(time);
+
+  // Collectible animation
+  for (const c of collectibles) {
+    if (c.userData.collected) continue;
+    const offset = c.userData.floatOffset;
+    c.position.y += Math.sin(time * 1.5 + offset) * 0.002;
+    c.rotation.y += dt * 1.5;
+    // Pulse glow
+    if (c.children[1]) {
+      c.children[1].material.opacity = 0.1 + Math.sin(time * 2 + offset) * 0.05;
+    }
+  }
+
+  renderer.render(scene, camera);
+
+  // FPS
+  frameCount++;
+  fpsTime += dt;
+  if (fpsTime >= 1) {
+    fpsEl.textContent = `${Math.round(frameCount / fpsTime)} FPS`;
+    frameCount = 0;
+    fpsTime = 0;
+  }
+}
+
+// ─── START ────────────────────────────────────────────────────────────
+animate();
+
+// Initial camera position
+cameraState.smoothPos.set(5, 3, 5);
+
+console.log('🌸 Dreaming Fields loaded!');
+console.log('🎮 WASD to move | Drag to look | Shift to sprint | Space to jump');
+</script>
+</body>
+</html>

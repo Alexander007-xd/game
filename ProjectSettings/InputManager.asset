@@ -1,0 +1,150 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!13 &1
+InputManager:
+  m_Acceleration:
+    x: 1
+    y: 1
+    z: 1
+  m_AccelerationEventCount: 0
+  m_BackButtonLeavesApp: 1
+  m_DisableNativeEvents: 0
+  m_HorizontalAxis:
+    m_DescriptiveName: Horizontal
+    m_DescriptiveNegativeName: Left
+    m_DescriptivePositiveName: Right
+    m_NegativeButton: left
+    m_PositiveButton: right
+    m_AltNegativeButton: a
+    m_AltPositiveButton: d
+    m_Gravity: 3
+    m_Dead: 0.001
+    m_Sensitivity: 3
+    m_Invert: 0
+    m_Type: 0
+    m_Axis: 0
+    m_JoyNum: 0
+  m_VerticalAxis:
+    m_DescriptiveName: Vertical
+    m_DescriptiveNegativeName: Down
+    m_DescriptivePositiveName: Up
+    m_NegativeButton: down
+    m_PositiveButton: up
+    m_AltNegativeButton: s
+    m_AltPositiveButton: w
+    m_Gravity: 3
+    m_Dead: 0.001
+    m_Sensitivity: 3
+    m_Invert: 0
+    m_Type: 0
+    m_Axis: 0
+    m_JoyNum: 0
+  m_Fire1:
+    m_DescriptiveName: Fire1
+    m_DescriptiveNegativeName: ''
+    m_DescriptivePositiveName: ''
+    m_NegativeButton: ''
+    m_PositiveButton: left ctrl
+    m_AltNegativeButton: ''
+    m_AltPositiveButton: mouse 0
+    m_Gravity: 1000
+    m_Dead: 0.001
+    m_Sensitivity: 1000
+    m_Invert: 0
+    m_Type: 0
+    m_Axis: 0
+    m_JoyNum: 0
+  m_Fire2:
+    m_DescriptiveName: Fire2
+    m_DescriptiveNegativeName: ''
+    m_DescriptivePositiveName: ''
+    m_NegativeButton: ''
+    m_PositiveButton: left alt
+    m_AltNegativeButton: ''
+    m_AltPositiveButton: mouse 1
+    m_Gravity: 1000
+    m_Dead: 0.001
+    m_Sensitivity: 1000
+    m_Invert: 0
+    m_Type: 0
+    m_Axis: 0
+    m_JoyNum: 0
+  m_Fire3:
+    m_DescriptiveName: Fire3
+    m_DescriptiveNegativeName: ''
+    m_DescriptivePositiveName: ''
+    m_NegativeButton: ''
+    m_PositiveButton: left shift
+    m_AltNegativeButton: ''
+    m_AltPositiveButton: mouse 2
+    m_Gravity: 1000
+    m_Dead: 0.001
+    m_Sensitivity: 1000
+    m_Invert: 0
+    m_Type: 0
+    m_Axis: 0
+    m_JoyNum: 0
+  m_Jump:
+    m_DescriptiveName: Jump
+    m_DescriptiveNegativeName: ''
+    m_DescriptivePositiveName: ''
+    m_NegativeButton: ''
+    m_PositiveButton: space
+    m_AltNegativeButton: ''
+    m_AltPositiveButton: ''
+    m_Gravity: 1000
+    m_Dead: 0.001
+    m_Sensitivity: 1000
+    m_Invert: 0
+    m_Type: 0
+    m_Axis: 0
+    m_JoyNum: 0
+  m_MouseX:
+    m_DescriptiveName: Mouse X
+    m_DescriptiveNegativeName: ''
+    m_DescriptivePositiveName: ''
+    m_NegativeButton: ''
+    m_PositiveButton: ''
+    m_AltNegativeButton: ''
+    m_AltPositiveButton: ''
+    m_Gravity: 0
+    m_Dead: 0
+    m_Sensitivity: 0.1
+    m_Invert: 0
+    m_Type: 1
+    m_Axis: 0
+    m_JoyNum: 0
+  m_MouseY:
+    m_DescriptiveName: Mouse Y
+    m_DescriptiveNegativeName: ''
+    m_DescriptivePositiveName: ''
+    m_NegativeButton: ''
+    m_PositiveButton: ''
+    m_AltNegativeButton: ''
+    m_AltPositiveButton: ''
+    m_Gravity: 0
+    m_Dead: 0
+    m_Sensitivity: 0.1
+    m_Invert: 1
+    m_Type: 1
+    m_Axis: 1
+    m_JoyNum: 0
+  m_ScrollWheel:
+    m_DescriptiveName: ScrollWheel
+    m_DescriptiveNegativeName: ''
+    m_DescriptivePositiveName: ''
+    m_NegativeButton: ''
+    m_PositiveButton: ''
+    m_AltNegativeButton: ''
+    m_AltPositiveButton: ''
+    m_Gravity: 0
+    m_Dead: 0
+    m_Sensitivity: 0.1
+    m_Invert: 0
+    m_Type: 1
+    m_Axis: 2
+    m_JoyNum: 0
+  m_TouchCount: 0
+  m_Touches: []
+  m_Length: 0
+  m_Version: 0

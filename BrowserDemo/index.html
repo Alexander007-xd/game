@@ -2,1414 +2,935 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Dreaming Fields — Anime Exploration</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<title>Dreaming Fields — Anime Exploration Game</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
-  body { overflow: hidden; background: #1a1a2e; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-  canvas { display: block; width: 100vw; height: 100vh; }
+*{margin:0;padding:0;box-sizing:border-box;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+body{overflow:hidden;background:#0d0d2b;font-family:'Segoe UI',system-ui,sans-serif;overscroll-behavior:none}
+canvas{display:block;width:100vw;height:100vh;}
 
-  /* Loading screen */
-  #loading {
-    position: fixed; inset: 0; z-index: 1000;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, #1a1a3e, #2d1b4e, #1a1a3e);
-    transition: opacity 1s ease;
-  }
-  #loading.hidden { opacity: 0; pointer-events: none; }
-  #loading h1 {
-    font-size: clamp(1.5rem, 5vw, 3rem); color: #e8d5ff;
-    font-weight: 300; letter-spacing: 0.15em; margin-bottom: 0.5rem;
-    text-shadow: 0 0 40px rgba(180, 140, 255, 0.3);
-  }
-  #loading .subtitle { color: #a99bc5; font-size: clamp(0.8rem, 2vw, 1.1rem); margin-bottom: 2rem; letter-spacing: 0.3em; }
-  .loader-bar { width: 200px; height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
-  .loader-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #b388ff, #82b1ff); border-radius: 2px; transition: width 0.3s ease; }
+/* Loading */
+#loading{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;
+background:linear-gradient(135deg,#1a1a3e,#2d1b4e,#1a1a3e);transition:opacity 0.8s ease;}
+#loading.hidden{opacity:0;pointer-events:none}
+#loading h1{font-size:clamp(1.5rem,5vw,2.8rem);color:#e8d5ff;font-weight:300;letter-spacing:0.1em;margin-bottom:0.3rem;text-shadow:0 0 40px rgba(180,140,255,0.3)}
+#loading .sub{color:#a99bc5;font-size:clamp(0.7rem,2vw,1rem);letter-spacing:0.3em;margin-bottom:2rem}
+.lbar{width:180px;height:2px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden}
+.lfill{height:100%;width:0%;background:linear-gradient(90deg,#b388ff,#82b1ff);border-radius:2px;transition:width 0.3s}
 
-  /* Mobile controls */
-  #controls { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
-  #controls > * { pointer-events: auto; }
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;z-index:10;pointer-events:none;padding:14px 18px}
+#hud .row{display:flex;justify-content:space-between;align-items:flex-start}
+#hud .title{color:rgba(255,255,255,0.5);font-size:12px;letter-spacing:0.1em;font-weight:300}
+#hud .stat{color:rgba(232,213,255,0.7);font-size:13px;margin-top:2px}
+#hud .time{color:rgba(255,255,255,0.6);font-size:12px;text-align:right}
 
-  #joystick-area {
-    position: absolute; bottom: 40px; left: 40px;
-    width: 130px; height: 130px; border-radius: 50%;
-    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.15);
-    display: none;
-    backdrop-filter: blur(4px);
-  }
-  #joystick-knob {
-    position: absolute; top: 50%; left: 50%;
-    width: 50px; height: 50px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(255,255,255,0.5), rgba(255,255,255,0.15));
-    transform: translate(-50%, -50%);
-    transition: none;
-    border: 1px solid rgba(255,255,255,0.1);
-  }
+#fps{position:fixed;top:40px;right:14px;z-index:10;color:rgba(255,255,255,0.2);font:11px monospace;pointer-events:none}
 
-  #action-buttons {
-    position: absolute; bottom: 40px; right: 40px;
-    display: none;
-    flex-direction: column; gap: 12px;
-    align-items: flex-end;
-  }
-  .action-btn {
-    width: 56px; height: 56px; border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.2);
-    background: rgba(255,255,255,0.1);
-    color: white; font-size: 20px;
-    backdrop-filter: blur(4px);
-    display: flex; align-items: center; justify-content: center;
-    transition: transform 0.1s, background 0.15s;
-    user-select: none; -webkit-user-select: none;
-  }
-  .action-btn:active { transform: scale(0.88); background: rgba(255,255,255,0.2); }
-  .action-btn.jump { width: 64px; height: 64px; font-size: 22px; background: rgba(130, 177, 255, 0.15); border-color: rgba(130, 177, 255, 0.3); }
+/* Crosshair */
+#ch{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;width:16px;height:16px}
+#ch::before,#ch::after{content:'';position:absolute;background:rgba(255,255,255,0.15)}
+#ch::before{width:1px;height:100%;left:50%}
+#ch::after{width:100%;height:1px;top:50%}
+#ch .d{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,0.1);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
 
-  /* Crosshair for desktop */
-  #crosshair {
-    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 20px; height: 20px; z-index: 5;
-    pointer-events: none; opacity: 0.4;
-    display: flex; align-items: center; justify-content: center;
-  }
-  #crosshair::before, #crosshair::after {
-    content: ''; position: absolute;
-    background: rgba(255,255,255,0.3);
-  }
-  #crosshair::before { width: 1px; height: 100%; }
-  #crosshair::after { width: 100%; height: 1px; }
-  #crosshair .dot { width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,0.2); }
+/* Mobile */
+#mc{position:fixed;inset:0;z-index:20;pointer-events:none;display:none}
+#mc>*{pointer-events:auto}
+#jarea{position:absolute;bottom:36px;left:36px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.12);backdrop-filter:blur(4px)}
+#jknob{position:absolute;top:50%;left:50%;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,0.4),rgba(255,255,255,0.1));transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,0.08)}
+#ab{position:absolute;bottom:36px;right:36px;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.abtn{width:52px;height:52px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.07);color:#fff;font-size:20px;backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;transition:transform 0.08s,background 0.1s}
+.abtn:active{transform:scale(0.85);background:rgba(255,255,255,0.15)}
+.abtn.j{width:60px;height:60px;font-size:22px;background:rgba(130,177,255,0.1);border-color:rgba(130,177,255,0.2)}
 
-  /* HUD */
-  #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 5; pointer-events: none; padding: 16px 20px; }
-  #hud .top-bar { display: flex; justify-content: space-between; align-items: flex-start; }
-  #hud .title { color: rgba(255,255,255,0.6); font-size: 13px; letter-spacing: 0.1em; font-weight: 300; }
-  #hud .time-display { color: rgba(255,255,255,0.7); font-size: 13px; text-align: right; }
-  #hud .collect-count { color: rgba(232, 213, 255, 0.7); font-size: 13px; }
+#notif{position:fixed;top:64px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:15;pointer-events:none;
+background:rgba(0,0,0,0.25);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.8);
+font-size:13px;padding:8px 20px;border-radius:16px;opacity:0;transition:opacity 0.35s,transform 0.35s;white-space:nowrap}
+#notif.s{opacity:1;transform:translateX(-50%) translateY(0)}
 
-  /* Notification */
-  #notification {
-    position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
-    z-index: 15; pointer-events: none;
-    background: rgba(0,0,0,0.3); backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.1);
-    color: rgba(255,255,255,0.85); font-size: 14px;
-    padding: 10px 24px; border-radius: 20px;
-    opacity: 0; transition: opacity 0.4s ease, transform 0.4s ease;
-    transform: translateX(-50%) translateY(-10px);
-    white-space: nowrap;
-  }
-  #notification.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#dhint{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;
+color:rgba(255,255,255,0.25);font-size:12px;letter-spacing:0.05em;transition:opacity 1s;text-align:center}
 
-  /* FPS counter */
-  #fps { position: fixed; top: 50px; right: 20px; z-index: 5; color: rgba(255,255,255,0.3); font-size: 11px; font-family: monospace; pointer-events: none; }
-
-  /* Desktop hint */
-  #desktop-hint {
-    position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%);
-    z-index: 5; pointer-events: none;
-    color: rgba(255,255,255,0.3); font-size: 13px; letter-spacing: 0.05em;
-    transition: opacity 0.8s ease;
-  }
-
-  @media (pointer: coarse) {
-    #joystick-area { display: block; }
-    #action-buttons { display: flex; }
-    #crosshair { display: none; }
-    #desktop-hint { display: none; }
-  }
-  @media (pointer: fine) {
-    #controls { display: none; }
-  }
+@media(pointer:coarse){#mc{display:block}#ch{display:none}#dhint{display:none}}
+@media(pointer:fine){#mc{display:none!important}}
 </style>
 </head>
 <body>
 
-<!-- Loading Screen -->
 <div id="loading">
   <h1>✦ Dreaming Fields</h1>
-  <div class="subtitle">anime exploration</div>
-  <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+  <div class="sub">anime exploration</div>
+  <div class="lbar"><div class="lfill" id="lfill"></div></div>
 </div>
 
-<!-- HUD -->
 <div id="hud">
-  <div class="top-bar">
-    <div>
-      <div class="title">✦ DREAMING FIELDS</div>
-      <div id="collectDisplay" class="collect-count">✨ 0 / 0</div>
-    </div>
-    <div id="timeDisplay" class="time-display">☀️ Dawn</div>
+  <div class="row">
+    <div><div class="title">✦ DREAMING FIELDS</div><div class="stat" id="cdisp">✨ 0 / 0</div></div>
+    <div class="time" id="tdisp">☀️</div>
   </div>
 </div>
-
 <div id="fps"></div>
-<div id="desktop-hint">W A S D  ·  Drag to look  ·  Shift to sprint  ·  Space to jump</div>
+<div id="ch"><div class="d"></div></div>
+<div id="notif"></div>
+<div id="dhint">W A S D  ·  Drag to look  ·  Shift sprint  ·  Space jump</div>
 
-<!-- Crosshair -->
-<div id="crosshair"><div class="dot"></div></div>
-
-<!-- Notification -->
-<div id="notification"></div>
-
-<!-- Mobile Controls -->
-<div id="controls">
-  <div id="joystick-area"><div id="joystick-knob"></div></div>
-  <div id="action-buttons">
-    <div class="action-btn jump" id="btn-jump">↑</div>
-    <div class="action-btn" id="btn-interact">✦</div>
+<div id="mc">
+  <div id="jarea"><div id="jknob"></div></div>
+  <div id="ab">
+    <div class="abtn j" id="bjump">↑</div>
+    <div class="abtn" id="binteract">✦</div>
   </div>
 </div>
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js"
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ─── CONFIG ────────────────────────────────────────────────────────────
+const CFG = { worldSize: 120, hillH: 4, treeC: 60, bushC: 50, flowerC: 100, rockC: 35, collectC: 15, waterH: -0.3 };
+let scene, camera, renderer, clock;
+
+// ─── INIT ──────────────────────────────────────────────────────────────
+function init() {
+  clock = new THREE.Clock();
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  document.body.prepend(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xa8c8e8, 0.0035);
+
+  camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 300);
+
+  // ─── LIGHTS ──────────────────────────────────────────────────────────
+  ambientLight = new THREE.AmbientLight(0x404070, 0.3);
+  scene.add(ambientLight);
+
+  hemiLight = new THREE.HemisphereLight(0x87CEEB, 0x3a2a4a, 0.4);
+  scene.add(hemiLight);
+
+  sunLight = new THREE.DirectionalLight(0xffeebb, 1.2);
+  sunLight.position.set(30, 30, 20);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 1024;
+  sunLight.shadow.mapSize.height = 1024;
+  sunLight.shadow.camera.near = 0.5;
+  sunLight.shadow.camera.far = 80;
+  sunLight.shadow.camera.left = -40;
+  sunLight.shadow.camera.right = 40;
+  sunLight.shadow.camera.top = 40;
+  sunLight.shadow.camera.bottom = -40;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+
+  moonLight = new THREE.DirectionalLight(0x8888cc, 0.2);
+  moonLight.position.set(-30, 30, -20);
+  scene.add(moonLight);
+
+  // Celestial
+  sunMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(2.5, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffdd88 })
+  );
+  scene.add(sunMesh);
+  moonMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1.8, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xccddff })
+  );
+  scene.add(moonMesh);
+
+  // ─── TERRAIN ─────────────────────────────────────────────────────────
+  buildTerrain();
+  buildWater();
+  buildVegetation();
+  buildCollectibles();
+  buildCharacter();
+
+  // ─── SKY ─────────────────────────────────────────────────────────────
+  buildSky();
+
+  // ─── STARS ───────────────────────────────────────────────────────────
+  const starG = new THREE.BufferGeometry();
+  const sp = [];
+  for (let i = 0; i < 1200; i++) {
+    const t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1), r = 160 + Math.random() * 20;
+    sp.push(r * Math.sin(p) * Math.cos(t), Math.abs(r * Math.cos(p)), r * Math.sin(p) * Math.sin(t));
   }
-}
-</script>
-
-<script type="module">
-import * as THREE from 'three';
-
-// ─── CONFIG ───────────────────────────────────────────────────────────
-const CONFIG = {
-  worldSize: 120,
-  hillHeight: 4,
-  treeCount: 70,
-  collectibleCount: 15,
-  waterHeight: -0.3,
-};
-
-// ─── SIMPLEX NOISE ────────────────────────────────────────────────────
-// Simple 2D value noise for terrain
-class Noise {
-  constructor(seed = 42) {
-    this.grad = new Float32Array(512);
-    const perm = new Uint8Array(256);
-    for (let i = 0; i < 256; i++) perm[i] = i;
-    for (let i = 255; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [perm[i], perm[j]] = [perm[j], perm[i]];
-    }
-    for (let i = 0; i < 512; i++) this.grad[i] = perm[i & 255] / 255 * 2 - 1;
-  }
-  noise2(x, y) {
-    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255;
-    const xf = x - Math.floor(x), yf = y - Math.floor(y);
-    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-    const aa = this.grad[this.grad[X] + Y];
-    const ab = this.grad[this.grad[X] + Y + 1];
-    const ba = this.grad[this.grad[X + 1] + Y];
-    const bb = this.grad[this.grad[X + 1] + Y + 1];
-    const lerp = (a, b, t) => a + t * (b - a);
-    return lerp(lerp(aa * (xf + yf - 1), ba * (xf - 1 + yf - 1), u),
-                lerp(ab * (xf + yf), bb * (xf - 1 + yf), u), v) * 0.5 + 0.5;
-  }
-  fbm(x, y, octaves = 3) {
-    let value = 0, amp = 1, freq = 1, total = 0;
-    for (let i = 0; i < octaves; i++) {
-      value += this.noise2(x * freq, y * freq) * amp;
-      total += amp;
-      amp *= 0.5;
-      freq *= 2.1;
-    }
-    return value / total;
-  }
-}
-const noise = new Noise(42);
-
-// ─── THREE SETUP ──────────────────────────────────────────────────────
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-document.body.prepend(renderer.domElement);
-
-const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xa8c8e8, 0.004);
-
-const clock = new THREE.Clock();
-
-// ─── DAY/NIGHT STATE ──────────────────────────────────────────────────
-const dayState = {
-  time: 0.3,       // 0-1, 0.25=dawn, 0.5=noon, 0.75=dusk
-  speed: 0.00015,  // per frame at 60fps = ~10 min cycle
-  auto: true,
-  sunAngle: 0,
-};
-const skyColors = {
-  day: { top: 0x87CEEB, bottom: 0xE8F0FF, fog: 0xA8C8E8 },
-  dusk: { top: 0x4A3B6B, bottom: 0xD4A0B0, fog: 0x8B7F9B },
-  night: { top: 0x0D0D2B, bottom: 0x1A1A3E, fog: 0x1A1A3E },
-  dawn: { top: 0x7B6F9B, bottom: 0xF5D0C0, fog: 0xB8A8D0 },
-};
-
-// ─── LIGHTS ───────────────────────────────────────────────────────────
-const ambientLight = new THREE.AmbientLight(0x404060, 0.3);
-scene.add(ambientLight);
-
-const hemisphereLight = new THREE.HemisphereLight(0x87CEEB, 0x3a2a4a, 0.4);
-scene.add(hemisphereLight);
-
-const sunLight = new THREE.DirectionalLight(0xffeebb, 1.2);
-sunLight.position.set(30, 30, 20);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.width = 1024;
-sunLight.shadow.mapSize.height = 1024;
-sunLight.shadow.camera.near = 0.5;
-sunLight.shadow.camera.far = 80;
-sunLight.shadow.camera.left = -40;
-sunLight.shadow.camera.right = 40;
-sunLight.shadow.camera.top = 40;
-sunLight.shadow.camera.bottom = -40;
-sunLight.shadow.bias = -0.001;
-scene.add(sunLight);
-
-const moonLight = new THREE.DirectionalLight(0x8888cc, 0.15);
-moonLight.position.set(-30, 30, -20);
-scene.add(moonLight);
-
-// Moon/sun visuals
-function createCelestialBody(color, size) {
-  const geo = new THREE.SphereGeometry(size, 16, 16);
-  const mat = new THREE.MeshBasicMaterial({ color });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(0, 0, 0);
-  return mesh;
-}
-const sunMesh = createCelestialBody(0xffdd88, 3);
-scene.add(sunMesh);
-const moonMesh = createCelestialBody(0xccddff, 2);
-scene.add(moonMesh);
-
-// ─── SKY SPHERE ───────────────────────────────────────────────────────
-const skyGeo = new THREE.SphereGeometry(200, 32, 32);
-const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  uniforms: {
-    uTopColor: { value: new THREE.Color(0x87CEEB) },
-    uBottomColor: { value: new THREE.Color(0xE8F0FF) },
-    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
-    uSunColor: { value: new THREE.Color(0xffdd88) },
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    void main() {
-      vec4 worldPos = modelMatrix * vec4(position, 1.0);
-      vWorldPos = worldPos.xyz;
-      gl_Position = projectionMatrix * viewMatrix * worldPos;
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 uTopColor;
-    uniform vec3 uBottomColor;
-    uniform vec3 uSunDir;
-    uniform vec3 uSunColor;
-    varying vec3 vWorldPos;
-    void main() {
-      vec3 dir = normalize(vWorldPos);
-      float y = dir.y * 0.5 + 0.5;
-      vec3 color = mix(uBottomColor, uTopColor, pow(y, 0.6));
-      // Sun glow
-      float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-      color += uSunColor * pow(sunDot, 64.0) * 1.5;
-      color += uSunColor * pow(sunDot, 4.0) * 0.15;
-      // Horizon glow
-      float horizon = 1.0 - abs(y - 0.3) * 3.0;
-      horizon = max(horizon, 0.0);
-      color += mix(uBottomColor, uSunColor, 0.3) * horizon * 0.15;
-      gl_FragColor = vec4(color, 1.0);
-    }
-  `
-});
-const skyMesh = new THREE.Mesh(skyGeo, skyMat);
-scene.add(skyMesh);
-
-// ─── STARS ────────────────────────────────────────────────────────────
-const starCount = 1500;
-const starGeo2 = new THREE.BufferGeometry();
-const starPos = new Float32Array(starCount * 3);
-const starSizes = new Float32Array(starCount);
-for (let i = 0; i < starCount; i++) {
-  const theta = Math.random() * Math.PI * 2;
-  const phi = Math.acos(2 * Math.random() - 1);
-  const r = 180 + Math.random() * 20;
-  starPos[i*3] = r * Math.sin(phi) * Math.cos(theta);
-  starPos[i*3+1] = Math.abs(r * Math.cos(phi));
-  starPos[i*3+2] = r * Math.sin(phi) * Math.sin(theta);
-  starSizes[i] = 0.3 + Math.random() * 0.7;
-}
-starGeo2.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-starGeo2.setAttribute('size', new THREE.BufferAttribute(starSizes, 1));
-const starMat2 = new THREE.PointsMaterial({
-  color: 0xffffff, size: 0.4, transparent: true, opacity: 0,
-  blending: THREE.AdditiveBlending, depthWrite: false,
-});
-const stars = new THREE.Points(starGeo2, starMat2);
-scene.add(stars);
-
-// ─── TERRAIN ──────────────────────────────────────────────────────────
-const terrainSeg = 80;
-const terrainSize = CONFIG.worldSize;
-const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSeg, terrainSeg);
-terrainGeo.rotateX(-Math.PI / 2);
-const posAttr = terrainGeo.attributes.position;
-const colors = new Float32Array(posAttr.count * 3);
-const vertColors = new Float32Array(posAttr.count * 3);
-const normals = terrainGeo.attributes.normal;
-
-for (let i = 0; i < posAttr.count; i++) {
-  const x = posAttr.getX(i);
-  const z = posAttr.getZ(i);
-  const dist = Math.sqrt(x*x + z*z);
-  const flatR = 8;
-  const noiseVal = noise.fbm(x * 0.02, z * 0.02, 3);
-  let h = (noiseVal - 0.5) * CONFIG.hillHeight * 2;
-  // Flatten center
-  if (dist < flatR) h *= Math.max(0, (dist - flatR * 0.5) / (flatR * 0.5));
-  posAttr.setY(i, h);
-
-  // Vertex colors
-  const steep = Math.abs(normals.getY(i));
-  const grass = new THREE.Color(0.35 + noiseVal * 0.2, 0.5 + noiseVal * 0.2, 0.2 + noiseVal * 0.1);
-  const dirt = new THREE.Color(0.45, 0.35, 0.25);
-  const c = steep > 0.7 ? grass : dirt;
-  colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
-  vertColors[i*3] = c.r; vertColors[i*3+1] = c.g; vertColors[i*3+2] = c.b;
-}
-terrainGeo.setAttribute('color', new THREE.BufferAttribute(vertColors, 3));
-terrainGeo.computeVertexNormals();
-
-const terrainMat2 = new THREE.MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.9,
-  metalness: 0,
-  flatShading: false,
-});
-const terrain = new THREE.Mesh(terrainGeo, terrainMat2);
-terrain.receiveShadow = true;
-terrain.position.y = 0;
-scene.add(terrain);
-
-// ─── WATER ────────────────────────────────────────────────────────────
-const waterGeo = new THREE.PlaneGeometry(CONFIG.worldSize * 0.7, CONFIG.worldSize * 0.5, 40, 40);
-waterGeo.rotateX(-Math.PI / 2);
-const waterPosOrig = waterGeo.attributes.position.array.slice();
-const waterMat2 = new THREE.MeshPhysicalMaterial({
-  color: 0x5a8ec9,
-  transparent: true,
-  opacity: 0.6,
-  roughness: 0.1,
-  metalness: 0.3,
-  envMapIntensity: 0.5,
-  side: THREE.DoubleSide,
-  depthWrite: false,
-});
-const water = new THREE.Mesh(waterGeo, waterMat2);
-water.position.set(-15, CONFIG.waterHeight, 10);
-water.receiveShadow = true;
-scene.add(water);
-
-// ─── TREES ────────────────────────────────────────────────────────────
-function createTree(x, z, scale = 1) {
-  const h = terrainGeo.attributes.position;
-  // Sample terrain height
-  const wx = x + terrainSize/2, wz = z + terrainSize/2;
-  const ix = Math.round(wx / terrainSize * terrainSeg);
-  const iz = Math.round(wz / terrainSize * terrainSeg);
-  const idx = iz * (terrainSeg + 1) + ix;
-  const y = h.getY(Math.min(idx, h.count - 1));
-
-  const group = new THREE.Group();
-
-  // Trunk
-  const trunkH = 1.2 + Math.random() * 0.8;
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1 * scale, 0.15 * scale, trunkH, 5),
-    new THREE.MeshStandardMaterial({ color: 0x6B4E3A, roughness: 1 })
-  );
-  trunk.position.y = trunkH/2;
-  trunk.castShadow = true;
-  group.add(trunk);
-
-  // Foliage - 2-3 layers
-  const layers = 2 + Math.floor(Math.random() * 2);
-  for (let i = 0; i < layers; i++) {
-    const r = (0.6 + i * 0.3) * scale;
-    const hh = (1.0 - i * 0.2) * scale;
-    const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(r, hh * 1.2, 6),
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color().setHSL(0.27 + Math.random() * 0.05, 0.5, 0.3 + Math.random() * 0.15),
-        roughness: 0.8,
-      })
-    );
-    cone.position.y = trunkH + i * 0.7 * scale;
-    cone.castShadow = true;
-    group.add(cone);
-  }
-
-  group.position.set(x, y, z);
-  group.scale.setScalar(0.6 + Math.random() * 0.5);
-  group.rotation.y = Math.random() * Math.PI * 2;
-  return group;
-}
-
-function createBush(x, z, scale = 0.5) {
-  const h = terrainGeo.attributes.position;
-  const wx = x + terrainSize/2, wz = z + terrainSize/2;
-  const ix = Math.round(wx / terrainSize * terrainSeg);
-  const iz = Math.round(wz / terrainSize * terrainSeg);
-  const idx = iz * (terrainSeg + 1) + ix;
-  const y = h.getY(Math.min(idx, h.count - 1));
-
-  const g = new THREE.Group();
-  const count = 2 + Math.floor(Math.random() * 3);
-  for (let i = 0; i < count; i++) {
-    const s = (0.2 + Math.random() * 0.3) * scale;
-    const ball = new THREE.Mesh(
-      new THREE.SphereGeometry(s, 6, 6),
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color().setHSL(0.28, 0.4, 0.3 + Math.random() * 0.15),
-        roughness: 0.9,
-      })
-    );
-    ball.position.set(
-      (Math.random() - 0.5) * 0.5 * scale,
-      Math.random() * 0.3 * scale,
-      (Math.random() - 0.5) * 0.5 * scale
-    );
-    ball.castShadow = true;
-    g.add(ball);
-  }
-  g.position.set(x, y, z);
-  return g;
-}
-
-// ─── FLOWERS ──────────────────────────────────────────────────────────
-function createFlower(x, z) {
-  const h = terrainGeo.attributes.position;
-  const wx = x + terrainSize/2, wz = z + terrainSize/2;
-  const ix = Math.round(wx / terrainSize * terrainSeg);
-  const iz = Math.round(wz / terrainSize * terrainSeg);
-  const idx = iz * (terrainSeg + 1) + ix;
-  const y = h.getY(Math.min(idx, h.count - 1));
-
-  const group = new THREE.Group();
-  const stemH = 0.15 + Math.random() * 0.1;
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.01, 0.015, stemH, 3),
-    new THREE.MeshStandardMaterial({ color: 0x4a7a3a })
-  );
-  stem.position.y = stemH/2;
-  group.add(stem);
-
-  const hue = Math.random();
-  const flower = new THREE.Mesh(
-    new THREE.SphereGeometry(0.04 + Math.random() * 0.03, 5, 5),
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color().setHSL(hue, 0.7, 0.5 + Math.random() * 0.3),
-      emissive: new THREE.Color().setHSL(hue, 0.5, 0.2),
-      emissiveIntensity: 0.1,
-    })
-  );
-  flower.position.y = stemH;
-  group.add(flower);
-
-  group.position.set(x, y, z);
-  return group;
-}
-
-// Place objects
-const trees = [];
-const half = CONFIG.worldSize / 2 - 4;
-const flatR = 10;
-
-// Trees
-let placed = 0, attempts = 0;
-while (placed < CONFIG.treeCount && attempts < 1000) {
-  attempts++;
-  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.85;
-  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.85;
-  const dist = Math.sqrt(x*x + z*z);
-  if (dist < flatR) continue;
-  const t = createTree(x, z);
-  scene.add(t);
-  trees.push(t);
-  placed++;
-}
-
-// Bushes
-for (let i = 0; i < 60; i++) {
-  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
-  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
-  const dist = Math.sqrt(x*x + z*z);
-  if (dist < flatR) continue;
-  scene.add(createBush(x, z));
-}
-
-// Flowers
-for (let i = 0; i < 120; i++) {
-  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.75;
-  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.75;
-  scene.add(createFlower(x, z));
-}
-
-// ─── COLLECTIBLES ─────────────────────────────────────────────────────
-const collectibles = [];
-function createCollectible(x, z) {
-  const h = terrainGeo.attributes.position;
-  const wx = x + terrainSize/2, wz = z + terrainSize/2;
-  const ix = Math.round(wx / terrainSize * terrainSeg);
-  const iz = Math.round(wz / terrainSize * terrainSeg);
-  const idx = iz * (terrainSeg + 1) + ix;
-  const y = h.getY(Math.min(idx, h.count - 1)) + 1.0;
-
-  const group = new THREE.Group();
-  // Crystal
-  const crystal = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.25, 0),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xb388ff,
-      emissive: 0x7c4dff,
-      emissiveIntensity: 0.4,
-      transparent: true,
-      opacity: 0.8,
-      roughness: 0.1,
-      metalness: 0.0,
-    })
-  );
-  crystal.scale.set(1, 1.5, 1);
-  group.add(crystal);
-
-  // Glow aura
-  const glow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.5, 8, 8),
-    new THREE.MeshBasicMaterial({
-      color: 0xb388ff,
-      transparent: true,
-      opacity: 0.15,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
-  group.add(glow);
-
-  group.position.set(x, y, z);
-  group.userData = { floatOffset: Math.random() * Math.PI * 2, collected: false };
-  return group;
-}
-
-for (let i = 0; i < CONFIG.collectibleCount; i++) {
-  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.7;
-  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.7;
-  const dist = Math.sqrt(x*x + z*z);
-  if (dist < flatR) continue;
-  const c = createCollectible(x, z);
-  scene.add(c);
-  collectibles.push(c);
-}
-
-// Update HUD collectible count
-document.getElementById('collectDisplay').textContent = `✨ 0 / ${collectibles.length}`;
-
-// ─── ROCKS ────────────────────────────────────────────────────────────
-function createRock(x, z, scale = 1) {
-  const h = terrainGeo.attributes.position;
-  const wx = x + terrainSize/2, wz = z + terrainSize/2;
-  const ix = Math.round(wx / terrainSize * terrainSeg);
-  const iz = Math.round(wz / terrainSize * terrainSeg);
-  const idx = iz * (terrainSeg + 1) + ix;
-  const y = h.getY(Math.min(idx, h.count - 1));
-
-  const rock = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.2 + Math.random() * 0.3),
-    new THREE.MeshStandardMaterial({
-      color: 0x7a7a7a, roughness: 0.9, metalness: 0.1,
-    })
-  );
-  rock.position.set(x, y, z);
-  rock.scale.setScalar(scale * (0.5 + Math.random() * 0.8));
-  rock.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-  rock.castShadow = true;
-  rock.receiveShadow = true;
-  return rock;
-}
-for (let i = 0; i < 40; i++) {
-  const x = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
-  const z = (Math.random() - 0.5) * CONFIG.worldSize * 0.8;
-  scene.add(createRock(x, z));
-}
-
-// ─── CHARACTER ────────────────────────────────────────────────────────
-const charGroup = new THREE.Group();
-
-// Body
-const body = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.35, 0.4, 0.8, 8),
-  new THREE.MeshStandardMaterial({
-    color: 0xf5e6d3, roughness: 0.5, metalness: 0,
-  })
-);
-body.position.y = 0.4;
-body.castShadow = true;
-charGroup.add(body);
-
-// Dress/outfit
-const dress = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.42, 0.55, 0.6, 8),
-  new THREE.MeshStandardMaterial({
-    color: 0x7cbdff, roughness: 0.6, metalness: 0,
-  })
-);
-dress.position.y = 0.25;
-charGroup.add(dress);
-
-// Head
-const head = new THREE.Mesh(
-  new THREE.SphereGeometry(0.28, 12, 12),
-  new THREE.MeshStandardMaterial({ color: 0xffeedd, roughness: 0.3 })
-);
-head.position.y = 0.9;
-head.castShadow = true;
-charGroup.add(head);
-
-// Hair
-const hairMat = new THREE.MeshStandardMaterial({ color: 0x5a3a7a, roughness: 0.6 });
-const hairBase = new THREE.Mesh(new THREE.SphereGeometry(0.29, 12, 12, 0, Math.PI*2, 0, Math.PI/2), hairMat);
-hairBase.position.y = 0.9;
-hairBase.scale.y = 0.8;
-charGroup.add(hairBase);
-
-// Hair back (tail/flow)
-const hairBack = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.1, 0.2, 0.4, 6),
-  hairMat
-);
-hairBack.position.set(0, 0.75, -0.2);
-hairBack.rotation.x = 0.3;
-charGroup.add(hairBack);
-
-// Eyes
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0x4a6a9a });
-const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
-eyeL.position.set(-0.12, 0.95, 0.25);
-charGroup.add(eyeL);
-const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
-eyeR.position.set(0.12, 0.95, 0.25);
-charGroup.add(eyeR);
-
-// Eye highlights
-const hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const hlL = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), hlMat);
-hlL.position.set(-0.1, 0.97, 0.28);
-charGroup.add(hlL);
-const hlR = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), hlMat);
-hlR.position.set(0.14, 0.97, 0.28);
-charGroup.add(hlR);
-
-// Arms
-const armMat = new THREE.MeshStandardMaterial({ color: 0xffeedd, roughness: 0.4 });
-function createArm(side) {
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.4, 6), armMat);
-  arm.position.set(side * 0.4, 0.7, 0);
-  arm.rotation.z = side * 0.2;
-  arm.castShadow = true;
-  return arm;
-}
-charGroup.add(createArm(-1));
-charGroup.add(createArm(1));
-
-// Legs
-const legMat = new THREE.MeshStandardMaterial({ color: 0xd4c4b0, roughness: 0.5 });
-function createLeg(side) {
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.4, 6), legMat);
-  leg.position.set(side * 0.15, -0.1, 0);
-  leg.castShadow = true;
-  return leg;
-}
-charGroup.add(createLeg(-1));
-charGroup.add(createLeg(1));
-
-// Scarf/ribbon
-const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xff8a8a });
-const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 6, 12), ribbonMat);
-ribbon.position.set(0, 0.65, -0.25);
-ribbon.rotation.x = Math.PI / 2;
-charGroup.add(ribbon);
-
-charGroup.position.set(0, 0, 0);
-charGroup.scale.setScalar(1.2);
-scene.add(charGroup);
-
-// Character state
-const charState = {
-  velocity: new THREE.Vector3(),
-  moveDir: new THREE.Vector3(),
-  isGrounded: true,
-  yVelocity: 0,
-  speed: 0,
-  isSprinting: false,
-  collected: 0,
-};
-
-// ─── CAMERA ───────────────────────────────────────────────────────────
-const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 300);
-const cameraState = {
-  distance: 6,
-  minDist: 2.5,
-  maxDist: 12,
-  theta: 0.3,
-  phi: 0.55,
-  targetTheta: 0.3,
-  targetPhi: 0.55,
-  targetDist: 6,
-  lookTarget: new THREE.Vector3(),
-  smoothPos: new THREE.Vector3(),
-};
-
-function updateCamera(dt) {
-  const charPos = charGroup.position;
-  const target = new THREE.Vector3(charPos.x, charPos.y + 0.8, charPos.z);
-
-  // Smooth orbit
-  cameraState.theta += (cameraState.targetTheta - cameraState.theta) * Math.min(1, dt * 4);
-  cameraState.phi += (cameraState.targetPhi - cameraState.phi) * Math.min(1, dt * 4);
-  cameraState.distance += (cameraState.targetDist - cameraState.distance) * Math.min(1, dt * 3);
-
-  const theta = cameraState.theta;
-  const phi = Math.max(0.1, Math.min(1.2, cameraState.phi));
-
-  const x = Math.sin(phi) * Math.sin(theta);
-  const y = Math.cos(phi);
-  const z = Math.sin(phi) * Math.cos(theta);
-
-  const desired = new THREE.Vector3(
-    target.x + x * cameraState.distance,
-    target.y + y * cameraState.distance + 0.3,
-    target.z + z * cameraState.distance
-  );
-
-  // Smooth follow
-  if (!cameraState.smoothPos.lengthSq()) cameraState.smoothPos.copy(desired);
-  cameraState.smoothPos.lerp(desired, Math.min(1, dt * 4));
-  camera.position.copy(cameraState.smoothPos);
-  camera.lookAt(target);
-
-  cameraState.lookTarget.copy(target);
-}
-
-// ─── CONTROLS ─────────────────────────────────────────────────────────
-const keys = {};
-let isPointerDown = false;
-let pointerX = 0, pointerY = 0;
-let isMobile = false;
-
-// Keyboard
-document.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true;
-  if (e.key === 'Shift') charState.isSprinting = true;
-});
-document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false;
-  if (e.key === 'Shift') charState.isSprinting = false;
-});
-
-// Mouse look
-renderer.domElement.addEventListener('mousedown', e => {
-  isPointerDown = true; pointerX = e.clientX; pointerY = e.clientY;
-});
-window.addEventListener('mousemove', e => {
-  if (!isPointerDown) return;
-  const dx = e.clientX - pointerX, dy = e.clientY - pointerY;
-  cameraState.targetTheta -= dx * 0.005;
-  cameraState.targetPhi = Math.max(0.15, Math.min(1.1, cameraState.targetPhi + dy * 0.005));
-  pointerX = e.clientX; pointerY = e.clientY;
-});
-window.addEventListener('mouseup', () => { isPointerDown = false; });
-
-// Touch controls
-let joystickTouch = null, joystickId = -1;
-const joystickEl = document.getElementById('joystick-area');
-const knobEl = document.getElementById('joystick-knob');
-let joystickCenter = { x: 0, y: 0 };
-let joystickVec = { x: 0, y: 0 };
-let cameraTouchId = -1;
-let camTouchStart = { x: 0, y: 0 };
-
-function isTouchDevice() {
-  return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-}
-if (isTouchDevice()) {
-  isMobile = true;
-  document.getElementById('controls').style.display = 'block';
-
-  joystickEl.addEventListener('touchstart', e => {
-    e.preventDefault();
-    if (joystickTouch) return;
-    const t = e.changedTouches[0];
-    joystickTouch = { id: t.identifier };
-    joystickId = t.identifier;
-    const rect = joystickEl.getBoundingClientRect();
-    joystickCenter.x = rect.left + rect.width/2;
-    joystickCenter.y = rect.top + rect.height/2;
-  }, { passive: false });
-
-  window.addEventListener('touchmove', e => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === joystickId) {
-        const dx = t.clientX - joystickCenter.x;
-        const dy = t.clientY - joystickCenter.y;
-        const maxR = 55;
-        const dist = Math.sqrt(dx*dx + dy*dy);
-        const clamped = Math.min(dist, maxR);
-        const angle = Math.atan2(dy, dx);
-        joystickVec.x = (clamped / maxR) * Math.cos(angle);
-        joystickVec.y = (clamped / maxR) * Math.sin(angle);
-        const dead = 0.15;
-        if (Math.abs(joystickVec.x) < dead) joystickVec.x = 0;
-        if (Math.abs(joystickVec.y) < dead) joystickVec.y = 0;
-        knobEl.style.transform = `translate(-50%, -50%) translate(${Math.cos(angle)*clamped}px, ${Math.sin(angle)*clamped}px)`;
-      }
-      if (t.identifier === cameraTouchId) {
-        const dx = t.clientX - camTouchStart.x;
-        const dy = t.clientY - camTouchStart.y;
-        cameraState.targetTheta -= dx * 0.005;
-        cameraState.targetPhi = Math.max(0.15, Math.min(1.1, cameraState.targetPhi + dy * 0.005));
-        camTouchStart.x = t.clientX;
-        camTouchStart.y = t.clientY;
-      }
-    }
-  }, { passive: true });
-
-  window.addEventListener('touchend', e => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === joystickId) {
-        joystickId = -1;
-        joystickTouch = null;
-        joystickVec.x = 0; joystickVec.y = 0;
-        knobEl.style.transform = 'translate(-50%, -50%)';
-      }
-      if (t.identifier === cameraTouchId) {
-        cameraTouchId = -1;
-      }
-    }
+  starG.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  stars = new THREE.Points(starG, starMat);
+  scene.add(stars);
+
+  // ─── FIREFLIES ───────────────────────────────────────────────────────
+  buildFireflies();
+
+  // ─── DUST ────────────────────────────────────────────────────────────
+  buildDust();
+
+  // ─── RESIZE ──────────────────────────────────────────────────────────
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // Camera touch on right side of screen
-  renderer.domElement.addEventListener('touchstart', e => {
-    for (const t of e.changedTouches) {
-      if (t.clientX > window.innerWidth / 2 && cameraTouchId === -1) {
-        cameraTouchId = t.identifier;
-        camTouchStart.x = t.clientX;
-        camTouchStart.y = t.clientY;
-      }
-    }
-  }, { passive: true });
+  // ─── CONTROLS ────────────────────────────────────────────────────────
+  setupControls();
 
-  // Jump button
-  document.getElementById('btn-jump').addEventListener('touchstart', e => {
-    e.preventDefault();
-    if (charState.isGrounded) charState.yVelocity = 4.5;
-  }, { passive: false });
+  // ─── HIDE LOADING ────────────────────────────────────────────────────
+  setTimeout(() => document.getElementById('loading').classList.add('hidden'), 1200);
 
-  // Interact button
-  document.getElementById('btn-interact').addEventListener('touchstart', e => {
-    e.preventDefault();
-    checkInteraction();
-  }, { passive: false });
-}
-
-// ─── SCROLL ZOOM ──────────────────────────────────────────────────────
-renderer.domElement.addEventListener('wheel', e => {
-  cameraState.targetDist = Math.max(cameraState.minDist,
-    Math.min(cameraState.maxDist, cameraState.targetDist + e.deltaY * 0.01));
-}, { passive: true });
-
-// ─── PLAYER MOVEMENT ──────────────────────────────────────────────────
-function updatePlayer(dt) {
-  let moveX = 0, moveZ = 0;
-
-  if (isMobile) {
-    moveX = joystickVec.x;
-    moveZ = -joystickVec.y;
-  } else {
-    if (keys['w'] || keys['arrowup']) moveZ = 1;
-    if (keys['s'] || keys['arrowdown']) moveZ = -1;
-    if (keys['a'] || keys['arrowleft']) moveX = -1;
-    if (keys['d'] || keys['arrowright']) moveX = 1;
-    if (keys[' '] && charState.isGrounded) charState.yVelocity = 4.5;
-    const sprint = keys['shift'];
-    charState.isSprinting = sprint;
+  // Desktop hint
+  if (!('ontouchstart' in window)) {
+    setTimeout(() => {
+      const h = document.getElementById('dhint');
+      h.style.opacity = '1';
+      setTimeout(() => h.style.opacity = '0', 5000);
+    }, 1500);
   }
 
-  // Camera-relative movement
-  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  forward.y = 0; forward.normalize();
-  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-  right.y = 0; right.normalize();
+  camera.position.set(5, 3, 5);
+
+  animate();
+  console.log('🌸 Dreaming Fields loaded');
+}
+
+// ─── VALUE NOISE ───────────────────────────────────────────────────────
+function noise2D(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const h = (a, b) => {
+    const n = a * 374761393 + b * 668265263;
+    return ((n * (n | 0) * 492876863) & 0x7fffffff) / 0x7fffffff;
+  };
+  return h(ix, iy) * (1 - ux) * (1 - uy) + h(ix + 1, iy) * ux * (1 - uy) + h(ix, iy + 1) * (1 - ux) * uy + h(ix + 1, iy + 1) * ux * uy;
+}
+function fbm(x, y, o = 3) {
+  let v = 0, a = 1, f = 1, t = 0;
+  for (let i = 0; i < o; i++) { v += noise2D(x * f, y * f) * a; t += a; a *= 0.5; f *= 2.1; }
+  return v / t;
+}
+
+// ─── TERRAIN ───────────────────────────────────────────────────────────
+let terrainMesh, terrainHData = [];
+const TSEG = 80, TSIZE = CFG.worldSize;
+
+function buildTerrain() {
+  const geo = new THREE.PlaneGeometry(TSIZE, TSIZE, TSEG, TSEG);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const cols = new Float32Array(pos.count * 3);
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const dist = Math.sqrt(x * x + z * z);
+    const n = fbm(x * 0.02, z * 0.02, 3);
+    let h = (n - 0.5) * CFG.hillH * 2;
+    if (dist < 8) h *= Math.max(0, (dist - 4) / 4);
+    pos.setY(i, h);
+    const g = 0.35 + n * 0.2, d = 0.45;
+    cols[i * 3] = dist > 6 ? g : 0.45; cols[i * 3 + 1] = dist > 6 ? 0.5 + n * 0.2 : 0.35; cols[i * 3 + 2] = dist > 6 ? 0.2 + n * 0.1 : 0.25;
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+  terrainMesh = new THREE.Mesh(geo, mat);
+  terrainMesh.receiveShadow = true;
+  scene.add(terrainMesh);
+
+  // Pre-sample height data
+  for (let i = 0; i < pos.count; i++) terrainHData.push(pos.getY(i));
+}
+
+function getTerrainH(x, z) {
+  const wx = x + TSIZE / 2, wz = z + TSIZE / 2;
+  const ix = Math.round(wx / TSIZE * TSEG), iz = Math.round(wz / TSIZE * TSEG);
+  const idx = iz * (TSEG + 1) + ix;
+  return terrainHData[Math.max(0, Math.min(idx, terrainHData.length - 1))] || 0;
+}
+
+// ─── WATER ─────────────────────────────────────────────────────────────
+let waterMesh, waterOrig;
+
+function buildWater() {
+  const geo = new THREE.PlaneGeometry(CFG.worldSize * 0.65, CFG.worldSize * 0.45, 30, 30);
+  geo.rotateX(-Math.PI / 2);
+  waterOrig = geo.attributes.position.array.slice();
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0x5a8ec9, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false,
+  });
+  waterMesh = new THREE.Mesh(geo, mat);
+  waterMesh.position.set(-12, CFG.waterH, 8);
+  waterMesh.receiveShadow = true;
+  scene.add(waterMesh);
+}
+
+function animWater(t) {
+  const pos = waterMesh.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = waterOrig[i * 3], z = waterOrig[i * 3 + 2];
+    const w = Math.sin(x * 0.25 + t * 0.7) * 0.05 + Math.sin(z * 0.18 + t * 0.4) * 0.04 + Math.sin((x + z) * 0.12 + t * 0.3) * 0.03;
+    pos.setY(i, w);
+  }
+  pos.needsUpdate = true;
+  waterMesh.geometry.computeVertexNormals();
+}
+
+// ─── VEGETATION ────────────────────────────────────────────────────────
+const trees = [];
+
+function buildVegetation() {
+  // Trees
+  let placed = 0, att = 0;
+  while (placed < CFG.treeC && att < 800) {
+    att++;
+    const x = (Math.random() - 0.5) * CFG.worldSize * 0.8, z = (Math.random() - 0.5) * CFG.worldSize * 0.8;
+    if (Math.sqrt(x * x + z * z) < 9) continue;
+    const th = getTerrainH(x, z);
+    const g = new THREE.Group();
+    const trunkH = 1 + Math.random() * 0.8;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, trunkH, 5), new THREE.MeshStandardMaterial({ color: 0x6B4E3A, roughness: 1 }));
+    trunk.position.y = trunkH / 2; trunk.castShadow = true; g.add(trunk);
+    const lyr = 2 + Math.floor(Math.random() * 2);
+    for (let j = 0; j < lyr; j++) {
+      const rr = 0.5 + j * 0.25, hh = 0.8 - j * 0.15;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(rr, hh, 6), new THREE.MeshStandardMaterial({
+        color: new THREE.Color().setHSL(0.27 + Math.random() * 0.05, 0.5, 0.3 + Math.random() * 0.15), roughness: 0.8
+      }));
+      cone.position.y = trunkH + j * 0.55; cone.castShadow = true; g.add(cone);
+    }
+    g.position.set(x, th, z);
+    g.scale.setScalar(0.5 + Math.random() * 0.5);
+    g.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(g);
+    trees.push(g);
+    placed++;
+  }
+
+  // Bushes
+  for (let i = 0; i < CFG.bushC; i++) {
+    const x = (Math.random() - 0.5) * CFG.worldSize * 0.75, z = (Math.random() - 0.5) * CFG.worldSize * 0.75;
+    if (Math.sqrt(x * x + z * z) < 9) continue;
+    const th = getTerrainH(x, z);
+    const bg = new THREE.Group();
+    const bc = 2 + Math.floor(Math.random() * 3);
+    for (let j = 0; j < bc; j++) {
+      const s = 0.15 + Math.random() * 0.25;
+      const bm = new THREE.Mesh(new THREE.SphereGeometry(s, 6, 6), new THREE.MeshStandardMaterial({
+        color: new THREE.Color().setHSL(0.28, 0.4, 0.3 + Math.random() * 0.15), roughness: 0.9
+      }));
+      bm.position.set((Math.random() - 0.5) * 0.4, Math.random() * 0.25, (Math.random() - 0.5) * 0.4);
+      bm.castShadow = true; bg.add(bm);
+    }
+    bg.position.set(x, th, z);
+    scene.add(bg);
+  }
+
+  // Flowers
+  for (let i = 0; i < CFG.flowerC; i++) {
+    const x = (Math.random() - 0.5) * CFG.worldSize * 0.7, z = (Math.random() - 0.5) * CFG.worldSize * 0.7;
+    if (Math.sqrt(x * x + z * z) < 9) continue;
+    const th = getTerrainH(x, z);
+    if (th < CFG.waterH + 0.1) continue;
+    const fg = new THREE.Group();
+    const sh = 0.12 + Math.random() * 0.08;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, sh, 3), new THREE.MeshStandardMaterial({ color: 0x4a7a3a }));
+    stem.position.y = sh / 2;
+    fg.add(stem);
+    const hue = Math.random();
+    const fm = new THREE.Mesh(new THREE.SphereGeometry(0.035 + Math.random() * 0.025, 5, 5), new THREE.MeshStandardMaterial({
+      color: new THREE.Color().setHSL(hue, 0.7, 0.5 + Math.random() * 0.3), emissive: new THREE.Color().setHSL(hue, 0.5, 0.1), emissiveIntensity: 0.05
+    }));
+    fm.position.y = sh;
+    fg.add(fm);
+    fg.position.set(x, th, z);
+    scene.add(fg);
+  }
+
+  // Rocks
+  for (let i = 0; i < CFG.rockC; i++) {
+    const x = (Math.random() - 0.5) * CFG.worldSize * 0.75, z = (Math.random() - 0.5) * CFG.worldSize * 0.75;
+    const th = getTerrainH(x, z);
+    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.15 + Math.random() * 0.25), new THREE.MeshStandardMaterial({ color: 0x6a6a6a, roughness: 0.9 }));
+    rk.position.set(x, th, z);
+    rk.scale.setScalar(0.5 + Math.random() * 0.6);
+    rk.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    rk.castShadow = true; rk.receiveShadow = true;
+    scene.add(rk);
+  }
+}
+
+// ─── COLLECTIBLES ──────────────────────────────────────────────────────
+const collectibles = [];
+
+function buildCollectibles() {
+  for (let i = 0; i < CFG.collectC; i++) {
+    const x = (Math.random() - 0.5) * CFG.worldSize * 0.6, z = (Math.random() - 0.5) * CFG.worldSize * 0.6;
+    if (Math.sqrt(x * x + z * z) < 9) continue;
+    const th = getTerrainH(x, z) + 0.8;
+    const g = new THREE.Group();
+    const cry = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), new THREE.MeshPhysicalMaterial({
+      color: 0xb388ff, emissive: 0x7c4dff, emissiveIntensity: 0.3, transparent: true, opacity: 0.8, roughness: 0.1,
+    }));
+    cry.scale.set(1, 1.4, 1);
+    g.add(cry);
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshBasicMaterial({
+      color: 0xb388ff, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    g.add(gl);
+    g.position.set(x, th, z);
+    g.userData = { fo: Math.random() * Math.PI * 2, col: false, baseY: th };
+    scene.add(g);
+    collectibles.push(g);
+  }
+  document.getElementById('cdisp').textContent = `✨ 0 / ${collectibles.length}`;
+}
+
+// ─── CHARACTER ─────────────────────────────────────────────────────────
+let char, charData;
+
+function buildCharacter() {
+  char = new THREE.Group();
+
+  const skin = new THREE.MeshStandardMaterial({ color: 0xffeedd, roughness: 0.4 });
+  const dress = new THREE.MeshStandardMaterial({ color: 0x7cbdff, roughness: 0.6 });
+  const hairM = new THREE.MeshStandardMaterial({ color: 0x5a3a7a, roughness: 0.6 });
+
+  // Body
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.37, 0.7, 8), dress);
+  b.position.y = 0.35; b.castShadow = true; char.add(b);
+
+  // Chest
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.32, 0.35, 8), skin);
+  c.position.y = 0.75; c.castShadow = true; char.add(c);
+
+  // Head
+  const h = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), skin);
+  h.position.y = 1.0; h.castShadow = true; char.add(h);
+
+  // Hair base
+  const hb = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 12, 0, Math.PI * 2, 0, Math.PI / 2), hairM);
+  hb.position.y = 1.0; hb.scale.y = 0.7; char.add(hb);
+
+  // Hair back
+  const hbk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, 0.35, 6), hairM);
+  hbk.position.set(0, 0.85, -0.18); hbk.rotation.x = 0.3; char.add(hbk);
+
+  // Hair sides
+  for (let s = -1; s <= 1; s += 2) {
+    const hs = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.3, 4), hairM);
+    hs.position.set(s * 0.18, 0.88, 0.05); hs.rotation.z = s * 0.15; char.add(hs);
+  }
+
+  // Eyes
+  const eMat = new THREE.MeshBasicMaterial({ color: 0x4a6a9a });
+  const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eMat);
+  e1.position.set(-0.1, 1.04, 0.23); char.add(e1);
+  const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eMat);
+  e2.position.set(0.1, 1.04, 0.23); char.add(e2);
+  // Highlights
+  const wMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const w1 = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), wMat);
+  w1.position.set(-0.08, 1.06, 0.26); char.add(w1);
+  const w2 = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), wMat);
+  w2.position.set(0.12, 1.06, 0.26); char.add(w2);
+
+  // Arms
+  for (let s = -1; s <= 1; s += 2) {
+    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.35, 6), skin);
+    a.position.set(s * 0.36, 0.75, 0); a.rotation.z = s * 0.2; a.castShadow = true; char.add(a);
+  }
+
+  // Legs
+  for (let s = -1; s <= 1; s += 2) {
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0xd4c4b0 }));
+    l.position.set(s * 0.13, 0, 0); l.castShadow = true; char.add(l);
+  }
+
+  // Scarf
+  const sc = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 12), new THREE.MeshStandardMaterial({ color: 0xff8a8a }));
+  sc.position.set(0, 0.75, -0.22); sc.rotation.x = Math.PI / 2; char.add(sc);
+
+  char.scale.setScalar(1.1);
+  char.position.set(0, 0, 0);
+  scene.add(char);
+
+  charData = {
+    vel: new THREE.Vector3(), mdir: new THREE.Vector3(), grounded: true, yv: 0, speed: 0, sprint: false, collected: 0
+  };
+}
+
+// ─── SKY ───────────────────────────────────────────────────────────────
+let skyMesh;
+
+function buildSky() {
+  const g = new THREE.SphereGeometry(180, 32, 32);
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: {
+      topCol: { value: new THREE.Color(0x87CEEB) },
+      botCol: { value: new THREE.Color(0xE8F0FF) },
+      sunDir: { value: new THREE.Vector3(0, 1, 0) },
+      sunCol: { value: new THREE.Color(0xffdd88) },
+    },
+    vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: 'uniform vec3 topCol;uniform vec3 botCol;uniform vec3 sunDir;uniform vec3 sunCol;varying vec3 vW;void main(){vec3 d=normalize(vW);float y=d.y*0.5+0.5;vec3 c=mix(botCol,topCol,pow(y,0.6));float s=max(dot(d,normalize(sunDir)),0.0);c+=sunCol*pow(s,64.0)*1.5;c+=sunCol*pow(s,4.0)*0.15;float h=1.0-abs(y-0.3)*3.0;h=max(h,0.0);c+=mix(botCol,sunCol,0.3)*h*0.12;gl_FragColor=vec4(c,1.0);}'
+  });
+  skyMesh = new THREE.Mesh(g, m);
+  scene.add(skyMesh);
+}
+
+// ─── FIREFLIES ─────────────────────────────────────────────────────────
+let ffMesh, ffMat;
+
+function buildFireflies() {
+  const g = new THREE.BufferGeometry();
+  const p = [], s = [], ph = [];
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * Math.PI * 2, d = 10 + Math.random() * 35;
+    p.push(Math.cos(a) * d, 0.5 + Math.random() * 3, Math.sin(a) * d);
+    s.push(0.06 + Math.random() * 0.08);
+    ph.push(Math.random() * Math.PI * 2);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('size', new THREE.Float32BufferAttribute(s, 1));
+  ffMat = new THREE.PointsMaterial({ color: 0xccff88, size: 0.1, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  ffMesh = new THREE.Points(g, ffMat);
+  scene.add(ffMesh);
+  ffMesh.userData.ph = ph;
+  ffMesh.userData.orig = p.slice();
+}
+
+function animFireflies(t) {
+  const p = ffMesh.geometry.attributes.position;
+  const o = ffMesh.userData.orig;
+  const ph = ffMesh.userData.ph;
+  for (let i = 0; i < p.count; i++) {
+    p.setX(i, o[i * 3] + Math.sin(t * 0.3 + ph[i]) * 2.5);
+    p.setY(i, o[i * 3 + 1] + Math.sin(t * 0.5 + ph[i] * 1.3) * 0.4);
+    p.setZ(i, o[i * 3 + 2] + Math.cos(t * 0.4 + ph[i] * 0.7) * 2.5);
+  }
+  p.needsUpdate = true;
+}
+
+// ─── DUST ──────────────────────────────────────────────────────────────
+let dustMesh;
+
+function buildDust() {
+  const g = new THREE.BufferGeometry();
+  const p = [];
+  for (let i = 0; i < 150; i++) {
+    p.push((Math.random() - 0.5) * CFG.worldSize * 0.5, 0.3 + Math.random() * 4, (Math.random() - 0.5) * CFG.worldSize * 0.5);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const m = new THREE.PointsMaterial({ color: 0xaaccff, size: 0.03, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false });
+  dustMesh = new THREE.Points(g, m);
+  scene.add(dustMesh);
+  dustMesh.userData.orig = p.slice();
+}
+
+function animDust(t) {
+  const p = dustMesh.geometry.attributes.position;
+  const o = dustMesh.userData.orig;
+  for (let i = 0; i < p.count; i++) p.setY(i, o[i * 3 + 1] + Math.sin(t * 0.2 + i) * 0.25);
+  p.needsUpdate = true;
+}
+
+// ─── CONTROLS ──────────────────────────────────────────────────────────
+const keys = {};
+let mouseDown = false, mx = 0, my = 0;
+let joyId = -1, joyV = { x: 0, y: 0 }, jcx = 0, jcy = 0;
+let camTouchId = -1, ctsx = 0, ctsy = 0;
+
+function setupControls() {
+  // Keyboard
+  document.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key === 'Shift') charData.sprint = true; });
+  document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.key === 'Shift') charData.sprint = false; });
+
+  // Mouse
+  renderer.domElement.addEventListener('mousedown', e => { mouseDown = true; mx = e.clientX; my = e.clientY; });
+  window.addEventListener('mousemove', e => {
+    if (!mouseDown) return;
+    const dx = e.clientX - mx, dy = e.clientY - my;
+    camT -= dx * 0.005; camP = Math.max(0.15, Math.min(1.1, camP + dy * 0.005));
+    mx = e.clientX; my = e.clientY;
+  });
+  window.addEventListener('mouseup', () => mouseDown = false);
+  renderer.domElement.addEventListener('wheel', e => { camD = Math.max(2.5, Math.min(12, camD + e.deltaY * 0.01)); }, { passive: true });
+
+  // Touch joystick
+  const ja = document.getElementById('jarea');
+  const jk = document.getElementById('jknob');
+  if ('ontouchstart' in window) {
+    document.getElementById('mc').style.display = 'block';
+
+    ja.addEventListener('touchstart', e => {
+      e.preventDefault();
+      if (joyId >= 0) return;
+      const t = e.changedTouches[0];
+      joyId = t.identifier;
+      const r = ja.getBoundingClientRect();
+      jcx = r.left + r.width / 2; jcy = r.top + r.height / 2;
+    }, { passive: false });
+
+    window.addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyId) {
+          const dx = t.clientX - jcx, dy = t.clientY - jcy, maxR = 50;
+          const dist = Math.min(Math.sqrt(dx * dx + dy * dy), maxR);
+          const ang = Math.atan2(dy, dx);
+          joyV.x = (dist / maxR) * Math.cos(ang);
+          joyV.y = (dist / maxR) * Math.sin(ang);
+          if (Math.abs(joyV.x) < 0.12) joyV.x = 0;
+          if (Math.abs(joyV.y) < 0.12) joyV.y = 0;
+          jk.style.transform = `translate(-50%,-50%) translate(${Math.cos(ang) * dist}px,${Math.sin(ang) * dist}px)`;
+        }
+        if (t.identifier === camTouchId) {
+          const dx = t.clientX - ctsx, dy = t.clientY - ctsy;
+          camT -= dx * 0.005; camP = Math.max(0.15, Math.min(1.1, camP + dy * 0.005));
+          ctsx = t.clientX; ctsy = t.clientY;
+        }
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyId) { joyId = -1; joyV.x = 0; joyV.y = 0; jk.style.transform = 'translate(-50%,-50%)'; }
+        if (t.identifier === camTouchId) camTouchId = -1;
+      }
+    });
+
+    // Camera touch on right half
+    renderer.domElement.addEventListener('touchstart', e => {
+      for (const t of e.changedTouches) {
+        if (t.clientX > window.innerWidth / 2 && camTouchId === -1) { camTouchId = t.identifier; ctsx = t.clientX; ctsy = t.clientY; }
+      }
+    }, { passive: true });
+
+    document.getElementById('bjump').addEventListener('touchstart', e => { e.preventDefault(); if (charData.grounded) charData.yv = 4.5; }, { passive: false });
+    document.getElementById('binteract').addEventListener('touchstart', e => { e.preventDefault(); doInteract(); }, { passive: false });
+  }
+}
+
+// ─── CAMERA STATE ──────────────────────────────────────────────────────
+let camT = 0.3, camP = 0.55, camD = 6;
+let camPos = new THREE.Vector3();
+
+// ─── UPDATE ────────────────────────────────────────────────────────────
+function updatePlayer(dt) {
+  let mx = 0, mz = 0;
+  if ('ontouchstart' in window) { mx = joyV.x; mz = -joyV.y; } else {
+    if (keys['w'] || keys['arrowup']) mz = 1;
+    if (keys['s'] || keys['arrowdown']) mz = -1;
+    if (keys['a'] || keys['arrowleft']) mx = -1;
+    if (keys['d'] || keys['arrowright']) mx = 1;
+    if (keys[' '] && charData.grounded) charData.yv = 4.5;
+    charData.sprint = !!keys['shift'];
+  }
+
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  fwd.y = 0; fwd.normalize();
+  const rgt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  rgt.y = 0; rgt.normalize();
 
   const move = new THREE.Vector3();
-  move.add(forward.multiplyScalar(-moveZ));
-  move.add(right.multiplyScalar(moveX));
+  move.add(fwd.multiplyScalar(-mz));
+  move.add(rgt.multiplyScalar(mx));
   if (move.length() > 1) move.normalize();
 
-  const maxSpeed = charState.isSprinting ? 6 : 3;
-  const accel = charState.isSprinting ? 12 : 8;
-  const decel = 12;
+  const maxS = charData.sprint ? 5.5 : 2.8;
+  const acc = charData.sprint ? 10 : 7;
+  const dec = 10;
 
-  const targetSpeed = move.length() * maxSpeed;
-  const currentSpeed = charState.velocity.length();
+  const targetS = move.length() * maxS;
+  const curS = charData.vel.length();
 
   if (move.length() > 0.01) {
-    charState.speed = Math.min(currentSpeed + accel * dt, targetSpeed);
-    charState.moveDir.lerp(move, Math.min(1, dt * 10));
-    if (charState.moveDir.length() > 0) charState.moveDir.normalize();
+    charData.speed = Math.min(curS + acc * dt, targetS);
+    charData.mdir.lerp(move, Math.min(1, dt * 8));
+    if (charData.mdir.length() > 0) charData.mdir.normalize();
   } else {
-    charState.speed = Math.max(currentSpeed - decel * dt, 0);
+    charData.speed = Math.max(curS - dec * dt, 0);
   }
 
-  // Apply horizontal movement
-  charState.velocity.copy(charState.moveDir).multiplyScalar(charState.speed);
+  charData.vel.copy(charData.mdir).multiplyScalar(charData.speed);
+  charData.yv += -12 * dt;
+  charData.vel.y = charData.yv;
 
-  // Gravity
-  charState.yVelocity += -12 * dt;
-  charState.velocity.y = charState.yVelocity;
+  char.position.x += charData.vel.x * dt;
+  char.position.z += charData.vel.z * dt;
 
-  // Move
-  charGroup.position.x += charState.velocity.x * dt;
-  charGroup.position.z += charState.velocity.z * dt;
-
-  // Ground collision
-  const terrainH = getTerrainHeightAt(charGroup.position.x, charGroup.position.z);
-  if (charGroup.position.y + charState.velocity.y * dt <= terrainH) {
-    charGroup.position.y = terrainH;
-    charState.yVelocity = 0;
-    charState.isGrounded = true;
+  const th = getTerrainH(char.position.x, char.position.z);
+  if (char.position.y + charData.vel.y * dt <= th) {
+    char.position.y = th;
+    charData.yv = 0;
+    charData.grounded = true;
   } else {
-    charGroup.position.y += charState.velocity.y * dt;
-    charState.isGrounded = false;
+    char.position.y += charData.vel.y * dt;
+    charData.grounded = false;
   }
 
-  // Clamp to world
-  const bound = CONFIG.worldSize * 0.45;
-  charGroup.position.x = Math.max(-bound, Math.min(bound, charGroup.position.x));
-  charGroup.position.z = Math.max(-bound, Math.min(bound, charGroup.position.z));
+  const b = CFG.worldSize * 0.42;
+  char.position.x = Math.max(-b, Math.min(b, char.position.x));
+  char.position.z = Math.max(-b, Math.min(b, char.position.z));
 
-  // Rotate towards movement
+  // Rotation
   if (move.length() > 0.01) {
-    const targetAngle = Math.atan2(charState.moveDir.x, charState.moveDir.z);
-    let currentAngle = charGroup.rotation.y;
-    let diff = targetAngle - currentAngle;
+    const ta = Math.atan2(charData.mdir.x, charData.mdir.z);
+    let ca = char.rotation.y, diff = ta - ca;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    charGroup.rotation.y += diff * Math.min(1, dt * 8);
+    char.rotation.y += diff * Math.min(1, dt * 7);
 
-    // Walk animation
-    const walkCycle = clock.getElapsedTime() * (charState.isSprinting ? 6 : 4);
-    const legSwing = Math.sin(walkCycle) * 0.2 * (charState.speed / maxSpeed);
-    const armSwing = Math.sin(walkCycle + Math.PI) * 0.15 * (charState.speed / maxSpeed);
-    const children = charGroup.children;
-    // Animate legs (indices 11, 12)
-    if (children[11]) children[11].rotation.x = legSwing;
-    if (children[12]) children[12].rotation.x = -legSwing;
-    // Animate arms (indices 6, 7)
-    if (children[6]) children[6].rotation.z = 0.2 + armSwing;
-    if (children[7]) children[7].rotation.z = -0.2 - armSwing;
-    // Body bob
-    if (children[0]) children[0].position.y = 0.4 + Math.abs(Math.sin(walkCycle)) * 0.02;
+    // Walk anim
+    const wc = clock.getElapsedTime() * (charData.sprint ? 5.5 : 3.5);
+    const ls = Math.sin(wc) * 0.18 * (charData.speed / maxS);
+    const lc = char.children;
+    if (lc[8]) lc[8].rotation.x = ls;   // left leg
+    if (lc[9]) lc[9].rotation.x = -ls;  // right leg
+    if (lc[7]) lc[7].rotation.z = 0.2 + Math.sin(wc + Math.PI) * 0.12 * (charData.speed / maxS);  // left arm
+    if (lc[6]) lc[6].rotation.z = -0.2 - Math.sin(wc + Math.PI) * 0.12 * (charData.speed / maxS); // right arm
+    // Bob
+    if (lc[0]) lc[0].position.y = 0.35 + Math.abs(Math.sin(wc)) * 0.015;
   } else {
     // Idle
-    const idleBreath = Math.sin(clock.getElapsedTime() * 2) * 0.005;
-    if (children[11]) children[11].rotation.x *= 0.9;
-    if (children[12]) children[12].rotation.x *= 0.9;
-    if (children[6]) children[6].rotation.z = 0.2 + idleBreath;
-    if (children[7]) children[7].rotation.z = -0.2 - idleBreath;
-    if (children[0]) children[0].position.y = 0.4;
+    const ib = Math.sin(clock.getElapsedTime() * 1.8) * 0.004;
+    const lc = char.children;
+    if (lc[8]) lc[8].rotation.x *= 0.9;
+    if (lc[9]) lc[9].rotation.x *= 0.9;
+    if (lc[7]) lc[7].rotation.z = 0.2 + ib;
+    if (lc[6]) lc[6].rotation.z = -0.2 - ib;
+    if (lc[0]) lc[0].position.y = 0.35;
   }
+  // Hair sway
+  if (char.children[4]) char.children[4].rotation.z = Math.sin(clock.getElapsedTime() * 2.5) * 0.04;
 
-  // Hair animation
-  const hairSway = Math.sin(clock.getElapsedTime() * 3) * 0.05;
-  if (children[4]) children[4].rotation.z = hairSway;
-
-  // Check collectibles
+  // Collect check
   for (const c of collectibles) {
-    if (c.userData.collected) continue;
-    const dist = charGroup.position.distanceTo(c.position);
-    if (dist < 1.5) {
-      c.userData.collected = true;
-      c.visible = false;
-      charState.collected++;
-      document.getElementById('collectDisplay').textContent = `✨ ${charState.collected} / ${collectibles.length}`;
-      showNotification(`✨ +1 Crystal  (${charState.collected}/${collectibles.length})`);
-      // Particle burst
-      createCollectBurst(c.position.clone());
+    if (c.userData.col) continue;
+    if (char.position.distanceTo(c.position) < 1.3) {
+      c.userData.col = true; c.visible = false;
+      charData.collected++;
+      document.getElementById('cdisp').textContent = `✨ ${charData.collected} / ${collectibles.length}`;
+      showNotif(`✨ +1 Crystal  (${charData.collected}/${collectibles.length})`);
+      burstFX(c.position.clone());
     }
   }
 }
 
-function getTerrainHeightAt(x, z) {
-  const wx = x + terrainSize/2, wz = z + terrainSize/2;
-  const ix = Math.round(wx / terrainSize * terrainSeg);
-  const iz = Math.round(wz / terrainSize * terrainSeg);
-  const idx = iz * (terrainSeg + 1) + ix;
-  const clamped = Math.max(0, Math.min(idx, terrainGeo.attributes.position.count - 1));
-  return terrainGeo.attributes.position.getY(clamped);
+function updateCamera(dt) {
+  const p = char.position;
+  const target = new THREE.Vector3(p.x, p.y + 0.7, p.z);
+
+  const x = Math.sin(camP) * Math.sin(camT);
+  const y = Math.cos(camP);
+  const z = Math.sin(camP) * Math.cos(camT);
+
+  const desired = new THREE.Vector3(target.x + x * camD, target.y + y * camD + 0.3, target.z + z * camD);
+
+  if (!camPos.lengthSq()) camPos.copy(desired);
+  camPos.lerp(desired, Math.min(1, dt * 4));
+  camera.position.copy(camPos);
+  camera.lookAt(target);
 }
 
-// ─── COLLECT BURST ────────────────────────────────────────────────────
-function createCollectBurst(position) {
-  const count = 15;
-  const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    pos[i*3] = (Math.random() - 0.5) * 0.5;
-    pos[i*3+1] = (Math.random() - 0.5) * 0.5;
-    pos[i*3+2] = (Math.random() - 0.5) * 0.5;
-    colors[i*3] = 0.7 + Math.random() * 0.3;
-    colors[i*3+1] = 0.5 + Math.random() * 0.3;
-    colors[i*3+2] = 1.0;
-  }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mat = new THREE.PointsMaterial({
-    size: 0.08, transparent: true, opacity: 1,
-    blending: THREE.AdditiveBlending, depthWrite: false,
-    vertexColors: true,
-  });
-  const burst = new THREE.Points(geo, mat);
-  burst.position.copy(position);
-  scene.add(burst);
+// ─── DAY/NIGHT ─────────────────────────────────────────────────────────
+let dayT = 0.28;
 
-  const startTime = clock.getElapsedTime();
-  const duration = 0.8;
-  function animBurst() {
-    const t = (clock.getElapsedTime() - startTime) / duration;
-    if (t >= 1) { scene.remove(burst); geo.dispose(); mat.dispose(); return; }
-    burst.position.y += 0.02;
-    mat.opacity = 1 - t;
-    const s = 1 + t * 2;
-    burst.scale.setScalar(s);
-    requestAnimationFrame(animBurst);
-  }
-  animBurst();
-}
+const skyP = {
+  day: { t: [0x87CEEB, 0xE8F0FF, 0xA8C8E8], s: 0xffeebb },
+  dusk: { t: [0x4A3B6B, 0xD4A0B0, 0x8B7F9B], s: 0xff8844 },
+  night: { t: [0x0D0D2B, 0x1A1A3E, 0x1A1A3E], s: 0x4466aa },
+  dawn: { t: [0x7B6F9B, 0xF5D0C0, 0xB8A8D0], s: 0xffaa55 },
+};
 
-// ─── INTERACTION ──────────────────────────────────────────────────────
-function checkInteraction() {
-  // Simple raycast from camera center
-  const raycaster = new THREE.Raycaster();
-  const center = new THREE.Vector2(0, 0);
-  raycaster.setFromCamera(center, camera);
-  const intersects = raycaster.intersectObjects(scene.children, true);
-  for (const hit of intersects) {
-    // Check if near collectible
-    for (const c of collectibles) {
-      if (c.userData.collected) continue;
-      const dist = hit.point.distanceTo(c.position);
-      if (dist < 1.0) {
-        c.userData.collected = true;
-        c.visible = false;
-        charState.collected++;
-        document.getElementById('collectDisplay').textContent = `✨ ${charState.collected} / ${collectibles.length}`;
-        showNotification(`✨ +1 Crystal  (${charState.collected}/${collectibles.length})`);
-        createCollectBurst(c.position.clone());
-        return;
-      }
-    }
-    // Tree interaction (shake effect)
-    for (const t of trees) {
-      const dist = hit.point.distanceTo(t.position);
-      if (dist < 1.0) {
-        showNotification('🌿 The leaves rustle in the breeze...');
-        // Shake tree
-        const origRot = t.rotation.y;
-        let shakeTime = 0;
-        function shakeTree() {
-          if (shakeTime > 0.3) { t.rotation.y = origRot; return; }
-          t.rotation.y = origRot + Math.sin(shakeTime * 30) * 0.05;
-          shakeTime += 0.016;
-          requestAnimationFrame(shakeTree);
-        }
-        shakeTree();
-        return;
-      }
-    }
-  }
-  showNotification('✦ Just the gentle wind...');
-}
+function lerpC(a, b, t) { return new THREE.Color(a).lerp(new THREE.Color(b), t); }
 
-// ─── NOTIFICATION ─────────────────────────────────────────────────────
-let notifTimeout;
-function showNotification(text) {
-  const el = document.getElementById('notification');
-  el.textContent = text;
-  el.classList.add('show');
-  clearTimeout(notifTimeout);
-  notifTimeout = setTimeout(() => el.classList.remove('show'), 2000);
-}
+function updateDayNight(dt) {
+  dayT = (dayT + dt * 0.00012) % 1;
+  const t = dayT;
 
-// ─── DAY/NIGHT UPDATE ─────────────────────────────────────────────────
-function updateDayNight(time) {
-  const t = time;
-  // Blend sky colors
-  const getSky = (t) => {
-    let c1, c2, blend;
-    if (t < 0.25) { // Night → dawn
-      c1 = skyColors.night; c2 = skyColors.dawn; blend = t / 0.25;
-    } else if (t < 0.35) { // Dawn → day
-      c1 = skyColors.dawn; c2 = skyColors.day; blend = (t - 0.25) / 0.1;
-    } else if (t < 0.65) { // Day → dusk
-      c1 = skyColors.day; c2 = skyColors.day; blend = 0;
-    } else if (t < 0.75) { // Dusk
-      c1 = skyColors.day; c2 = skyColors.dusk; blend = (t - 0.65) / 0.1;
-    } else if (t < 0.85) { // Dusk → night
-      c1 = skyColors.dusk; c2 = skyColors.night; blend = (t - 0.75) / 0.1;
-    } else { // Night
-      c1 = skyColors.night; c2 = skyColors.night; blend = 0;
-    }
-    return {
-      top: new THREE.Color(c1.top).lerp(new THREE.Color(c2.top), blend),
-      bottom: new THREE.Color(c1.bottom).lerp(new THREE.Color(c2.bottom), blend),
-      fog: new THREE.Color(c1.fog).lerp(new THREE.Color(c2.fog), blend),
-    };
-  };
+  // Get sky keyframes
+  let c1, c2, blend;
+  if (t < 0.25) { c1 = skyP.night; c2 = skyP.dawn; blend = t / 0.25; }
+  else if (t < 0.35) { c1 = skyP.dawn; c2 = skyP.day; blend = (t - 0.25) / 0.1; }
+  else if (t < 0.65) { c1 = skyP.day; c2 = skyP.day; blend = 0; }
+  else if (t < 0.75) { c1 = skyP.day; c2 = skyP.dusk; blend = (t - 0.65) / 0.1; }
+  else if (t < 0.85) { c1 = skyP.dusk; c2 = skyP.night; blend = (t - 0.75) / 0.1; }
+  else { c1 = skyP.night; c2 = skyP.night; blend = 0; }
+
+  const top = lerpC(c1.t[0], c2.t[0], blend);
+  const bot = lerpC(c1.t[1], c2.t[1], blend);
+  const fog = lerpC(c1.t[2], c2.t[2], blend);
+  const sunCol = lerpC(c1.s, c2.s, blend);
 
   // Sun position
-  const angle = t * Math.PI * 2;
-  const sunX = Math.sin(angle) * 50;
-  const sunY = Math.cos(angle) * 50 + 10;
-  sunLight.position.set(sunX, Math.max(sunY, -5), 30);
-  sunLight.intensity = Math.max(0, Math.min(1.2, (sunY + 5) / 40));
-  const sunColor = new THREE.Color(1, 0.9, 0.7);
-  sunLight.color.lerp(new THREE.Color(0.6, 0.5, 0.8), Math.max(0, 1 - sunLight.intensity));
-  sunLight.shadow.enabled = sunLight.intensity > 0.2;
+  const ang = t * Math.PI * 2;
+  const sx = Math.sin(ang) * 50, sy = Math.cos(ang) * 50 + 10;
+  sunLight.position.set(sx, Math.max(sy, -5), 30);
+  const sunI = Math.max(0, Math.min(1.2, (sy + 5) / 40));
+  sunLight.intensity = sunI;
+  sunLight.color.copy(sunCol);
+  sunLight.shadow.enabled = sunI > 0.15;
+  sunLight.castShadow = sunI > 0.15;
 
-  // Moon opposite
-  moonLight.position.set(-sunX, -sunY, -30);
-  moonLight.intensity = Math.max(0, 0.2 - sunLight.intensity * 0.2);
+  // Moon
+  moonLight.position.set(-sx, -sy, -30);
+  moonLight.intensity = Math.max(0, 0.2 - sunI * 0.2);
 
-  // Sun/moon mesh positions
-  sunMesh.position.copy(sunLight.position).normalize().multiplyScalar(170);
-  sunMesh.position.y = Math.abs(sunMesh.position.y) * 0.3 + 20;
-  sunMesh.visible = sunLight.intensity > 0.1;
-  moonMesh.position.copy(moonLight.position).normalize().multiplyScalar(170);
-  moonMesh.position.y = Math.max(moonMesh.position.y, -30);
-  moonMesh.visible = moonLight.intensity > 0.05;
+  // Meshes
+  const sd = new THREE.Vector3(sx, Math.max(sy, 5), 30).normalize().multiplyScalar(160);
+  sunMesh.position.copy(sd); sunMesh.position.y = Math.abs(sunMesh.position.y) * 0.3 + 15;
+  sunMesh.visible = sunI > 0.1;
+  const md = new THREE.Vector3(-sx, -sy, -30).normalize().multiplyScalar(160);
+  moonMesh.position.copy(md); moonMesh.position.y = Math.max(moonMesh.position.y, -20);
+  moonMesh.visible = moonLight.intensity > 0.03;
 
-  // Sky colors
-  const sky = getSky(t);
-  skyMat.uniforms.uTopColor.value.copy(sky.top);
-  skyMat.uniforms.uBottomColor.value.copy(sky.bottom);
-  skyMat.uniforms.uSunDir.value.copy(sunLight.position).normalize();
+  // Sky
+  skyMesh.material.uniforms.topCol.value.copy(top);
+  skyMesh.material.uniforms.botCol.value.copy(bot);
+  skyMesh.material.uniforms.sunDir.value.copy(sunLight.position).normalize();
+  skyMesh.material.uniforms.sunCol.value.copy(sunCol);
 
   // Fog
-  scene.fog.color.copy(sky.fog);
+  scene.fog.color.copy(fog);
 
   // Stars
-  const starAlpha = Math.max(0, Math.min(1, (0.25 - t) / 0.1 + (t - 0.85) / 0.1));
-  starMat2.opacity = Math.max(0, Math.min(1, starAlpha));
+  starMat.opacity = Math.max(0, Math.min(1, (0.25 - t) / 0.1 + (t - 0.85) / 0.1));
 
-  // Ambient light
-  const ambient = 0.15 + sunLight.intensity * 0.35;
-  ambientLight.intensity = ambient;
-  hemisphereLight.intensity = 0.2 + sunLight.intensity * 0.3;
+  // Ambient
+  ambientLight.intensity = 0.1 + sunI * 0.35;
+  hemiLight.intensity = 0.15 + sunI * 0.3;
 
-  // Water color
-  const waterDay = new THREE.Color(0.4, 0.6, 0.9);
-  const waterNight = new THREE.Color(0.15, 0.2, 0.4);
-  waterMat2.color.copy(waterDay).lerp(waterNight, 1 - sunLight.intensity);
-  waterMat2.opacity = 0.4 + sunLight.intensity * 0.3;
+  // Water
+  waterMesh.material.color.lerp(new THREE.Color(0x5a8ec9), new THREE.Color(0x1a2a4a), 1 - sunI);
+  waterMesh.material.opacity = 0.35 + sunI * 0.3;
 
-  // HUD
-  const timeNames = ['🌙 Night', '🌅 Dawn', '☀️ Morning', '☀️ Day', '🌤️ Day', '🌆 Dusk', '🌆 Dusk', '🌙 Night'];
-  const ti = Math.floor(t * timeNames.length) % timeNames.length;
-  document.getElementById('timeDisplay').textContent = timeNames[ti];
+  // Fireflies
+  const nightF = Math.max(0, 1 - sunI * 2);
+  ffMat.opacity = nightF * 0.7;
+  ffMat.size = 0.06 + nightF * 0.08;
+
+  // HUD time
+  const tn = ['🌙 Night', '🌅 Dawn', '☀️ Morning', '☀️ Day', '🌤️ Day', '🌆 Dusk', '🌆 Dusk', '🌙 Night'];
+  document.getElementById('tdisp').textContent = tn[Math.floor(t * tn.length) % tn.length];
+
+  return sunI;
 }
 
-// ─── WATER ANIMATION ──────────────────────────────────────────────────
-function animateWater(time) {
-  const pos = waterGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = waterPosOrig[i*3];
-    const z = waterPosOrig[i*3+2];
-    const wave = Math.sin(x * 0.3 + time * 0.8) * 0.06
-               + Math.sin(z * 0.2 + time * 0.5) * 0.04
-               + Math.sin((x + z) * 0.15 + time * 0.3) * 0.03;
-    pos.setY(i, wave);
+// ─── FX ────────────────────────────────────────────────────────────────
+function burstFX(pos) {
+  const c = 12;
+  const g = new THREE.BufferGeometry();
+  const p = new Float32Array(c * 3), col = new Float32Array(c * 3);
+  for (let i = 0; i < c; i++) {
+    p[i * 3] = (Math.random() - 0.5) * 0.4; p[i * 3 + 1] = (Math.random() - 0.5) * 0.4; p[i * 3 + 2] = (Math.random() - 0.5) * 0.4;
+    col[i * 3] = 0.7 + Math.random() * 0.3; col[i * 3 + 1] = 0.5 + Math.random() * 0.3; col[i * 3 + 2] = 1;
   }
-  pos.needsUpdate = true;
-  waterGeo.computeVertexNormals();
-}
-
-// ─── FIREFLIES ────────────────────────────────────────────────────────
-const fireflyCount = 80;
-const ffGeo = new THREE.BufferGeometry();
-const ffPos = new Float32Array(fireflyCount * 3);
-const ffSizes = new Float32Array(fireflyCount);
-const ffPhases = new Float32Array(fireflyCount);
-for (let i = 0; i < fireflyCount; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const dist = 10 + Math.random() * 40;
-  ffPos[i*3] = Math.cos(angle) * dist;
-  ffPos[i*3+1] = 0.5 + Math.random() * 3;
-  ffPos[i*3+2] = Math.sin(angle) * dist;
-  ffSizes[i] = 0.08 + Math.random() * 0.1;
-  ffPhases[i] = Math.random() * Math.PI * 2;
-}
-ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-ffGeo.setAttribute('size', new THREE.BufferAttribute(ffSizes, 1));
-
-const ffMat = new THREE.PointsMaterial({
-  color: 0xccff88,
-  size: 0.12,
-  transparent: true,
-  opacity: 0.8,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
-const fireflies = new THREE.Points(ffGeo, ffMat);
-scene.add(fireflies);
-
-function animateFireflies(time) {
-  const pos = ffGeo.attributes.position;
-  for (let i = 0; i < fireflyCount; i++) {
-    const p = ffPhases[i];
-    pos.setX(i, ffPos[i*3] + Math.sin(time * 0.3 + p) * 3);
-    pos.setY(i, ffPos[i*3+1] + Math.sin(time * 0.5 + p * 1.3) * 0.5);
-    pos.setZ(i, ffPos[i*3+2] + Math.cos(time * 0.4 + p * 0.7) * 3);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.PointsMaterial({ size: 0.07, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true });
+  const mesh = new THREE.Points(g, m);
+  mesh.position.copy(pos);
+  scene.add(mesh);
+  const st = clock.getElapsedTime();
+  function anim() {
+    const el = (clock.getElapsedTime() - st) / 0.7;
+    if (el >= 1) { scene.remove(mesh); g.dispose(); m.dispose(); return; }
+    mesh.position.y += 0.015; m.opacity = 1 - el;
+    mesh.scale.setScalar(1 + el * 1.5);
+    requestAnimationFrame(anim);
   }
-  pos.needsUpdate = true;
-
-  // Visibility based on night
-  const nightFactor = Math.max(0, 1 - sunLight.intensity * 2);
-  ffMat.opacity = nightFactor * 0.8;
-  ffMat.size = 0.08 + nightFactor * 0.1;
+  anim();
 }
 
-// ─── GLOWING DUST ─────────────────────────────────────────────────────
-const dustCount = 200;
-const dustGeo = new THREE.BufferGeometry();
-const dustPos = new Float32Array(dustCount * 3);
-for (let i = 0; i < dustCount; i++) {
-  dustPos[i*3] = (Math.random() - 0.5) * CONFIG.worldSize * 0.6;
-  dustPos[i*3+1] = 0.5 + Math.random() * 5;
-  dustPos[i*3+2] = (Math.random() - 0.5) * CONFIG.worldSize * 0.6;
-}
-dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-
-const dustMat = new THREE.PointsMaterial({
-  color: 0xaaccff,
-  size: 0.04,
-  transparent: true,
-  opacity: 0.3,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
-const dust = new THREE.Points(dustGeo, dustMat);
-scene.add(dust);
-
-function animateDust(time) {
-  const pos = dustGeo.attributes.position;
-  for (let i = 0; i < dustCount; i++) {
-    pos.setY(i, dustPos[i*3+1] + Math.sin(time * 0.2 + i) * 0.3);
-  }
-  pos.needsUpdate = true;
+let notifTO;
+function showNotif(t) {
+  const el = document.getElementById('notif');
+  el.textContent = t; el.classList.add('s');
+  clearTimeout(notifTO); notifTO = setTimeout(() => el.classList.remove('s'), 2000);
 }
 
-// ─── WIND GRASS ───────────────────────────────────────────────────────
-// We'll add subtle grass tufts as instanced mesh for the wind effect
-// Using simple triangle strips would be heavy, so we use a few scattered grass patches
-
-// ─── RESIZE ───────────────────────────────────────────────────────────
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-// ─── LOADING ──────────────────────────────────────────────────────────
-const loaderFill = document.getElementById('loader-fill');
-let loadProgress = 0;
-const loadInterval = setInterval(() => {
-  loadProgress += Math.random() * 8 + 2;
-  if (loadProgress >= 100) {
-    loadProgress = 100;
-    clearInterval(loadInterval);
-    setTimeout(() => {
-      document.getElementById('loading').classList.add('hidden');
-      if (!isTouchDevice()) {
-        document.getElementById('desktop-hint').style.opacity = '1';
-        setTimeout(() => {
-          document.getElementById('desktop-hint').style.opacity = '0';
-        }, 5000);
+function doInteract() {
+  const rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = rc.intersectObjects(scene.children, true);
+  for (const hit of hits) {
+    // Check collectibles near hit
+    for (const c of collectibles) {
+      if (c.userData.col) continue;
+      if (hit.point.distanceTo(c.position) < 1.2) {
+        c.userData.col = true; c.visible = false;
+        charData.collected++;
+        document.getElementById('cdisp').textContent = `✨ ${charData.collected} / ${collectibles.length}`;
+        showNotif(`✨ +1 Crystal  (${charData.collected}/${collectibles.length})`);
+        burstFX(c.position.clone());
+        return;
       }
-    }, 500);
+    }
+    // Trees
+    for (const t of trees) {
+      if (hit.point.distanceTo(t.position) < 1.2) {
+        showNotif('🌿 The leaves rustle...');
+        const oy = t.rotation.y;
+        let st2 = 0;
+        function sh() { if (st2 > 0.25) { t.rotation.y = oy; return; } t.rotation.y = oy + Math.sin(st2 * 25) * 0.04; st2 += 0.016; requestAnimationFrame(sh); }
+        sh();
+        return;
+      }
+    }
   }
-  loaderFill.style.width = loadProgress + '%';
-}, 100);
+  showNotif('✦ Just the gentle wind...');
+}
 
-// ─── FPS COUNTER ──────────────────────────────────────────────────────
-let frameCount = 0, fpsTime = 0;
-const fpsEl = document.getElementById('fps');
+// ─── ANIMATE ───────────────────────────────────────────────────────────
+let fc = 0, ft = 0;
 
-// ─── MAIN LOOP ────────────────────────────────────────────────────────
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.getElapsedTime();
 
-  // Day/night
-  if (dayState.auto) {
-    dayState.time = (dayState.time + dt * dayState.speed) % 1;
-  }
-  updateDayNight(dayState.time);
-
-  // Player
+  const sunI = updateDayNight(dt);
   updatePlayer(dt);
   updateCamera(dt);
+  animWater(time);
+  animFireflies(time);
+  animDust(time);
 
-  // World animation
-  animateWater(time);
-  animateFireflies(time);
-  animateDust(time);
-
-  // Collectible animation
+  // Collectible float/rotate
   for (const c of collectibles) {
-    if (c.userData.collected) continue;
-    const offset = c.userData.floatOffset;
-    c.position.y += Math.sin(time * 1.5 + offset) * 0.002;
-    c.rotation.y += dt * 1.5;
-    // Pulse glow
-    if (c.children[1]) {
-      c.children[1].material.opacity = 0.1 + Math.sin(time * 2 + offset) * 0.05;
-    }
+    if (c.userData.col) continue;
+    c.position.y = c.userData.baseY + Math.sin(time * 1.3 + c.userData.fo) * 0.2;
+    c.rotation.y += dt * 1.2;
+    if (c.children[1]) c.children[1].material.opacity = 0.08 + Math.sin(time * 2 + c.userData.fo) * 0.04;
   }
 
   renderer.render(scene, camera);
 
   // FPS
-  frameCount++;
-  fpsTime += dt;
-  if (fpsTime >= 1) {
-    fpsEl.textContent = `${Math.round(frameCount / fpsTime)} FPS`;
-    frameCount = 0;
-    fpsTime = 0;
-  }
+  fc++; ft += dt;
+  if (ft >= 1) { document.getElementById('fps').textContent = '' + Math.round(fc / ft) + ' FPS'; fc = 0; ft = 0; }
 }
 
-// ─── START ────────────────────────────────────────────────────────────
-animate();
+// ─── LOADING BAR ───────────────────────────────────────────────────────
+let lp = 0;
+const li = setInterval(() => {
+  lp += Math.random() * 6 + 2;
+  if (lp >= 100) { lp = 100; clearInterval(li); }
+  document.getElementById('lfill').style.width = Math.min(lp, 100) + '%';
+}, 80);
 
-// Initial camera position
-cameraState.smoothPos.set(5, 3, 5);
-
-console.log('🌸 Dreaming Fields loaded!');
-console.log('🎮 WASD to move | Drag to look | Shift to sprint | Space to jump');
+// ─── GO ────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => setTimeout(init, 300));
 </script>
 </body>
 </html>
